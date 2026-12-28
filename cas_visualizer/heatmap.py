@@ -71,6 +71,7 @@ class HeatmapVisualizer(Visualizer):
         width_px: int | None = None,
         page: bool = False,
         strict: bool = True,
+        title: str = "Heat map",
     ):
         # Accept Path by converting to str for base init
         super().__init__(ts if isinstance(ts, TypeSystem) else str(ts))
@@ -116,6 +117,8 @@ class HeatmapVisualizer(Visualizer):
 
         self._page = page
         self._strict = strict
+        # Store the title for the HTML fragment – configurable via the constructor.
+        self._title = title
 
         if types:
             for t in types:
@@ -412,11 +415,11 @@ class HeatmapVisualizer(Visualizer):
 
         return f"""
 <div style="display:inline-block;border:1px solid #ccc;padding:6px;background:#f9f9f9;">
-  <div style="font:14px/1.4 system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Arial;">
-    <strong>Token heat map</strong><br>cols={cols}, rows={rows}, mode={fill_mode}
-  </div>
-  <canvas id="hm_canvas" width="{cols}" height="{rows}"
-          style="width:{css_width_px}px;height:{css_height_px}px;image-rendering:pixelated;border:1px solid #ddd;"></canvas>
+    <div style="font:14px/1.4 system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Arial;">
+        <strong>{self._title}</strong><br>cols={cols}, rows={rows}, mode={fill_mode}
+    </div>
+    <canvas id="hm_canvas" width="{cols}" height="{rows}"
+            style="width:{css_width_px}px;height:{css_height_px}px;image-rendering:pixelated;border:1px solid #ddd;"></canvas>
 </div>
 <script>
 (function() {{

@@ -21,6 +21,7 @@ hm = HeatmapVisualizer(
     color_hex="#FF4500",         # annotated cells
     unannotated_hex=None,        # auto-computed contrast
     background_hex="#FFFFFF",
+    title = "NER density heat map"
 )
 hm.add_type("de.tudarmstadt.ukp.dkpro.core.api.ner.type.NamedEntity")
 html = hm.visualize(cas, output_format="html")
@@ -38,7 +39,9 @@ hm2 = HeatmapVisualizer(
     cell_px=5,
     mode="density",
     max_cols=50,
+    title = "NER density heat map"
 )
+
 hm2.add_type("de.tudarmstadt.ukp.dkpro.core.api.ner.type.NamedEntity")
 html2 = hm2.visualize(cas, output_format="html")
 

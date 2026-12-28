@@ -238,5 +238,5 @@ Only for maintainers:
 
 Or manually:
 ```bash
-poetry publish --repository pypi
+poetry publish
 ```
