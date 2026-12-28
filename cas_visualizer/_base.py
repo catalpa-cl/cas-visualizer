@@ -72,23 +72,13 @@ class TypeConfig:
         return self.label_colors.get(label, self.default_color)
 
 
-# ---------- Base visualizer ----------
+# ---------- Annotation selection ----------
 
-class Visualizer(abc.ABC):
+class AnnotationSelection:
     """
-    Base class for CAS visualizers.
-
-    Responsibilities:
-    - hold per-type configuration (features, labels, colors),
-    - provide helpers to resolve labels and colors,
-    - normalize the type system argument via ensure_typesystem,
-    - offer an HTML page wrapper (UTF‑8 meta) for fragments.
-
-    Contract:
-    - visualize and render return a single string, always.
-    - Subclasses validate supported output_format values at runtime and raise VisualizerException otherwise.
+    Which annotation types to show, and with which labels and colors.
     """
-    def __init__(self, ts: str | Path | TypeSystem):
+    def __init__(self) -> None:
         # Registered type configs keyed by full type path
         self._type_configs: dict[str, TypeConfig] = {}
 
@@ -99,14 +89,6 @@ class Visualizer(abc.ABC):
             "mediumpurple", "rosybrown", "silver", "gray", "paleturquoise",
         ]
         self._default_colors: Iterator[str] = cycle(color_list)
-
-        # Normalize and store the type system
-        self._ts = ensure_typesystem(ts)
-
-    @property
-    def ts(self) -> TypeSystem:
-        """The normalized TypeSystem used by this visualizer."""
-        return self._ts
 
     # ----- Configuration API -----
 
@@ -242,6 +224,26 @@ class Visualizer(abc.ABC):
             raise VisualizerException(
                 f"Feature '{feature_name}' not found on type '{fs.type.name}'"
             ) from e
+
+
+# ---------- Base visualizer ----------
+
+class Visualizer(AnnotationSelection, abc.ABC):
+    """
+    Base class of the visualizers that have not been converted to views yet.
+
+    Contract:
+    - visualize and render return a single string, always.
+    - Subclasses validate supported output_format values at runtime and raise VisualizerException otherwise.
+    """
+    def __init__(self, ts: str | Path | TypeSystem):
+        super().__init__()
+        self._ts = ensure_typesystem(ts)
+
+    @property
+    def ts(self) -> TypeSystem:
+        """The normalized TypeSystem used by this visualizer."""
+        return self._ts
 
     @staticmethod
     def _wrap_html_page(fragment: str, title: str = "Visualizer") -> str:

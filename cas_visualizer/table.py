@@ -83,7 +83,7 @@ class TableVisualizer(Visualizer):
         spec: pd.DataFrame,
         *,
         output_format: str = "html",
-        render_options: Dict[str, Any] | None = None,
+        render_options: dict[str, Any] | None = None,
     ) -> str:
         """
         Export the table to the requested format.

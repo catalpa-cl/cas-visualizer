@@ -3,7 +3,6 @@ import pytest
 
 from cassis import TypeSystem
 from cas_visualizer.visualizer import (
-    SpacySpanVisualizer,
     TableVisualizer,
     SpacyDependencyVisualizer,
     VisualizerException,

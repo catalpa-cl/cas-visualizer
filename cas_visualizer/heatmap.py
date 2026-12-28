@@ -1,10 +1,13 @@
 from __future__ import annotations
 
 from bisect import bisect_left, bisect_right
+from itertools import accumulate
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 from cassis import Cas, TypeSystem
+from cassis.typesystem import FeatureStructure
 
 from cas_visualizer._base import Visualizer, VisualizerException
 
@@ -73,8 +76,7 @@ class HeatmapVisualizer(Visualizer):
         strict: bool = True,
         title: str = "Heat map",
     ):
-        # Accept Path by converting to str for base init
-        super().__init__(ts if isinstance(ts, TypeSystem) else str(ts))
+        super().__init__(ts)
 
         if not token_type:
             raise VisualizerException("HeatmapVisualizer: token_type must be provided")
@@ -126,7 +128,7 @@ class HeatmapVisualizer(Visualizer):
 
     # ---------- build / render / visualize ----------
 
-    def build(self, cas: Cas, *, start: int = 0, end: int = -1) -> Dict[str, Any]:
+    def build(self, cas: Cas, *, start: int = 0, end: int = -1) -> dict[str, Any]:
         text_len = len(cas.sofa_string)
         if end == -1:
             end = text_len
@@ -147,41 +149,11 @@ class HeatmapVisualizer(Visualizer):
                 )
 
             n = len(tokens)
-            begins = [t.begin for t in tokens]
-            ends = [t.end for t in tokens]
-
-            diff = [0] * (n + 1)
-            have_any_overlap = False
-
-            for type_name in type_names:
-                for fs in cas.select(type_name):
-                    fb = max(fs.begin, start)
-                    fe = min(fs.end, end)
-                    if fb >= fe:
-                        continue
-                    li = bisect_right(ends, fb)
-                    ri_excl = bisect_left(begins, fe)
-                    if li < ri_excl:
-                        diff[li] += 1
-                        diff[ri_excl] -= 1
-                        have_any_overlap = True
-
-            coverage = [0] * n
-            cur = 0
-            max_count = 0
-            for i in range(n):
-                cur += diff[i]
-                coverage[i] = cur
-                if cur > max_count:
-                    max_count = cur
-
-            if self._strict and not have_any_overlap:
-                raise VisualizerException(
-                    f"HeatmapVisualizer: no overlaps found for types {type_names} over tokens in range [{start}, {end}]."
-                )
+            coverage = self._count_overlaps(cas, tokens, start, end)
+            max_count = max(coverage)
             if self._strict and max_count == 0:
                 raise VisualizerException(
-                    f"HeatmapVisualizer: nothing to render (no covered tokens) in range [{start}, {end}]."
+                    f"HeatmapVisualizer: no overlaps found for types {type_names} over tokens in range [{start}, {end}]."
                 )
 
             cols = min(n, self._max_cols)
@@ -233,54 +205,25 @@ class HeatmapVisualizer(Visualizer):
                 f"HeatmapVisualizer: sentences contain no tokens of type {self._token_type} inside range [{start}, {end}]."
             )
 
-        have_any_overlap = False
-        max_count = 0
-        max_cols_for_sentences = max(tokens_per_row)
         rows = len(sent_tokens)
-        cols = max_cols_for_sentences
+        cols = max(tokens_per_row)
 
+        # Count over all tokens at once, so annotations crossing sentence boundaries are kept
+        all_tokens = [tok for tok in cas.select(self._token_type) if tok.begin >= start and tok.end <= end]
+        counts = {
+            (tok.begin, tok.end): count
+            for tok, count in zip(all_tokens, self._count_overlaps(cas, all_tokens, start, end))
+        }
         coverage_rows: list[list[int]] = []
-        for s_idx, s in enumerate(sentences):
-            toks = sent_tokens[s_idx]
-            n = len(toks)
-            begins = [t.begin for t in toks]
-            ends = [t.end for t in toks]
-            diff = [0] * (n + 1)
+        for toks in sent_tokens:
+            row_cov = [counts[tok.begin, tok.end] for tok in toks]
+            # Pad with zeros (padded cells represent "no token")
+            coverage_rows.append(row_cov + [0] * (cols - len(toks)))
 
-            for type_name in type_names:
-                for fs in cas.select_covered(type_name, covering_annotation=s):
-                    fb = max(fs.begin, start)
-                    fe = min(fs.end, end)
-                    if fb >= fe:
-                        continue
-                    li = bisect_right(ends, fb)
-                    ri_excl = bisect_left(begins, fe)
-                    if li < ri_excl:
-                        diff[li] += 1
-                        diff[ri_excl] -= 1
-                        have_any_overlap = True
-
-            row_cov = [0] * n
-            cur = 0
-            for i in range(n):
-                cur += diff[i]
-                row_cov[i] = cur
-                if cur > max_count:
-                    max_count = cur
-
-            # Pad with zeros to max_cols_for_sentences (padded cells represent "no token")
-            if n < max_cols_for_sentences:
-                row_cov = row_cov + [0] * (max_cols_for_sentences - n)
-
-            coverage_rows.append(row_cov)
-
-        if self._strict and not have_any_overlap:
-            raise VisualizerException(
-                f"HeatmapVisualizer: no overlaps found for types {type_names} over sentences in range [{start}, {end}]."
-            )
+        max_count = max(c for row in coverage_rows for c in row)
         if self._strict and max_count == 0:
             raise VisualizerException(
-                f"HeatmapVisualizer: nothing to render (no covered tokens) in range [{start}, {end}]."
+                f"HeatmapVisualizer: no overlaps found for types {type_names} over sentences in range [{start}, {end}]."
             )
 
         coverage = [c for row in coverage_rows for c in row]
@@ -310,7 +253,7 @@ class HeatmapVisualizer(Visualizer):
             "css_height_px": css_height_px,
         }
 
-    def render(self, spec: Dict[str, Any], *, output_format: str = "html") -> str:
+    def render(self, spec: dict[str, Any], *, output_format: str = "html") -> str:
         fmt = output_format.lower()
         if fmt != "html":
             raise VisualizerException("HeatmapVisualizer supports only 'html' output_format")
@@ -322,6 +265,26 @@ class HeatmapVisualizer(Visualizer):
         return self.render(spec, output_format=output_format)
 
     # ---------- internal helpers ----------
+
+    def _count_overlaps(
+        self, cas: Cas, tokens: list[FeatureStructure], start: int, end: int
+    ) -> list[int]:
+        """For each token, count the configured annotations overlapping it within [start, end)."""
+        begins = [t.begin for t in tokens]
+        ends = [t.end for t in tokens]
+        diff = [0] * (len(tokens) + 1)
+        for type_name in self.list_types():
+            for fs in cas.select(type_name):
+                fb = max(fs.begin, start)
+                fe = min(fs.end, end)
+                if fb >= fe:
+                    continue
+                first = bisect_right(ends, fb)
+                last_excl = bisect_left(begins, fe)
+                if first < last_excl:
+                    diff[first] += 1
+                    diff[last_excl] -= 1
+        return list(accumulate(diff[:-1]))
 
     def _compute_css_cell_and_width(self, cols: int) -> tuple[int, int]:
         """
@@ -381,7 +344,7 @@ class HeatmapVisualizer(Visualizer):
             # Non-hex characters - return default contrasting color
             return "#00B2FF"
 
-    def _render_canvas_fragment(self, spec: Dict[str, Any]) -> str:
+    def _render_canvas_fragment(self, spec: dict[str, Any]) -> str:
         import json
 
         fill_mode = spec["fill_mode"]
@@ -412,19 +375,21 @@ class HeatmapVisualizer(Visualizer):
             "maxCount": max_count,
         }
         js_data = json.dumps(data)
+        # Unique id, so that several heat maps can share one page
+        canvas_id = f"hm_canvas_{uuid4().hex}"
 
         return f"""
 <div style="display:inline-block;border:1px solid #ccc;padding:6px;background:#f9f9f9;">
     <div style="font:14px/1.4 system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Arial;">
         <strong>{self._title}</strong><br>cols={cols}, rows={rows}, mode={fill_mode}
     </div>
-    <canvas id="hm_canvas" width="{cols}" height="{rows}"
+    <canvas id="{canvas_id}" width="{cols}" height="{rows}"
             style="width:{css_width_px}px;height:{css_height_px}px;image-rendering:pixelated;border:1px solid #ddd;"></canvas>
 </div>
 <script>
 (function() {{
   const data = {js_data};
-  const cvs = document.getElementById('hm_canvas');
+  const cvs = document.getElementById('{canvas_id}');
   const ctx = cvs.getContext('2d');
 
   const cols = data.cols;

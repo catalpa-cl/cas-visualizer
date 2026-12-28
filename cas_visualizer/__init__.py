@@ -5,22 +5,20 @@ A Python library for visualizing annotations from the Common Annotation System (
 in various formats including Spacy-style HTML spans, dependency trees, tables, heatmaps, and DOCX.
 
 Quick start:
-    >>> from cas_visualizer import SpacySpanVisualizer
-    >>> vis = SpacySpanVisualizer('path/to/typesystem.xml')
-    >>> html = vis.visualize(cas_object)
-    >>> print(html)
+    >>> from cas_visualizer import SpanVisualizer
+    >>> view = SpanVisualizer(types=['my.NamedEntity']).build(cas)
+    >>> view.save('spans.html')
 
 Main visualizers:
-    - SpacySpanVisualizer: HTML span visualization using spaCy's displaCy
-    - DocxSpanVisualizer: DOCX span visualization with colored annotations
+    - SpanVisualizer: labeled spans in the text, as HTML or DOCX
     - TableVisualizer: CSV/HTML table of annotations
     - UdapiDependencyVisualizer: UDPipe/UDAPI dependency tree format
     - SpacyDependencyVisualizer: spaCy dependency tree HTML visualization
-    - HeatmapVisualizer: Matplotlib heatmap of annotation density
+    - HeatmapVisualizer: HTML heatmap of annotation density
 """
 
 from cas_visualizer._base import Visualizer, VisualizerException, TypeConfig
-from cas_visualizer.span import SpacySpanVisualizer, DocxSpanVisualizer
+from cas_visualizer.span import Span, SpanView, SpanVisualizer
 from cas_visualizer.table import TableVisualizer
 from cas_visualizer.dependency import (
     UdapiDependencyVisualizer,
@@ -29,6 +27,7 @@ from cas_visualizer.dependency import (
     UdapiTreeConfig,
 )
 from cas_visualizer.heatmap import HeatmapVisualizer
+from cas_visualizer.view import View
 
 __version__ = "0.2.0"
 
@@ -36,8 +35,10 @@ __all__ = [
     "Visualizer",
     "VisualizerException",
     "TypeConfig",
-    "SpacySpanVisualizer",
-    "DocxSpanVisualizer",
+    "Span",
+    "SpanView",
+    "SpanVisualizer",
+    "View",
     "TableVisualizer",
     "UdapiDependencyVisualizer",
     "SpacyDependencyVisualizer",

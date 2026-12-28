@@ -4,7 +4,7 @@ from typing import IO, Union
 import io
 import cassis
 
-def ensure_typesystem(ts: Union[cassis.TypeSystem, Path, IO[bytes]]) -> cassis.TypeSystem:
+def ensure_typesystem(ts: Union[cassis.TypeSystem, str, Path, IO[bytes]]) -> cassis.TypeSystem:
     # Already a TypeSystem
     if isinstance(ts, cassis.TypeSystem):
         return ts
@@ -14,8 +14,8 @@ def ensure_typesystem(ts: Union[cassis.TypeSystem, Path, IO[bytes]]) -> cassis.T
         return cassis.load_typesystem(ts)
 
     # Path to a typesystem file
-    if isinstance(ts, Path):
-        with ts.open("rb") as f:
+    if isinstance(ts, (str, Path)):
+        with Path(ts).open("rb") as f:
             return cassis.load_typesystem(f)
 
     raise TypeError(f"Unsupported type for typesystem: {type(ts).__name__}")
@@ -23,7 +23,7 @@ def ensure_typesystem(ts: Union[cassis.TypeSystem, Path, IO[bytes]]) -> cassis.T
 
 def ensure_cas(
     cas: Union[cassis.Cas, str, bytes, Path, IO[bytes]],
-    typesystem: Union[cassis.TypeSystem, Path, IO[bytes]],
+    typesystem: Union[cassis.TypeSystem, str, Path, IO[bytes]],
     *,
     lenient: bool = False,
     trusted: bool = False,

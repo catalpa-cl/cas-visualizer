@@ -1,3 +1,4 @@
+import re
 import pytest
 from pathlib import Path
 from cassis import Cas
@@ -127,3 +128,35 @@ def test_heatmap_invalid_output_format_raises(typesystem):
     with pytest.raises(VisualizerException):
         hm.render(spec, output_format="invalid_format")
 
+
+@pytest.fixture()
+def cas_crossing(typesystem):
+    """Two sentences of two tokens each, and one entity covering the two middle tokens."""
+    cas = Cas(typesystem=typesystem)
+    cas.sofa_string = "aa bb cc dd"
+    for begin in (0, 3, 6, 9):
+        cas.add(typesystem.get_type(T_TOKEN)(begin=begin, end=begin + 2))
+    for begin, end in ((0, 5), (6, 11)):
+        cas.add(typesystem.get_type(T_SENT)(begin=begin, end=end))
+    cas.add(typesystem.get_type(T_ENT)(begin=3, end=8, value="X"))
+    return cas
+
+
+@pytest.mark.parametrize("row_mode", ["flat", "sentence"])
+def test_heatmap_annotation_crossing_sentences(typesystem, cas_crossing, row_mode):
+    hm = HeatmapVisualizer(typesystem, token_type=T_TOKEN, types=[T_ENT], row_mode=row_mode)
+    assert hm.build(cas_crossing)["coverage"] == [0, 1, 1, 0]
+
+
+def test_heatmap_canvas_ids_are_unique(typesystem, cas_crossing):
+    hm = HeatmapVisualizer(typesystem, token_type=T_TOKEN, types=[T_ENT])
+    page = hm.visualize(cas_crossing) + hm.visualize(cas_crossing)
+    ids = re.findall(r'canvas id="(\w+)"', page)
+    assert len(set(ids)) == 2
+    assert all(f"getElementById('{i}')" in page for i in ids)
+
+
+def test_heatmap_typesystem_path():
+    path = Path(__file__).parent.parent / "data" / "TypeSystem.xml"
+    for ts in (path, str(path)):
+        assert HeatmapVisualizer(ts, token_type=T_TOKEN).ts.get_type(T_TOKEN)

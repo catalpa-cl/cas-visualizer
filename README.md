@@ -2,85 +2,87 @@
 
 The `cas_visualizer` library provides multiple ways to visualize Common Analysis System (CAS) annotations from [dkpro-cassis](https://github.com/dkpro-cassis/dkpro-cassis) and [Udapi](https://udapi.github.io/). It supports rendering in various formats:
 
-- **Spacy-style HTML spans** - Interactive span visualizations using [spaCy's displaCy](https://spacy.io/api/displacy)
-- **Dependency trees** - Both UDPipe format and spaCy-style HTML
-- **Tables** - CSV/HTML tabular representation of annotations
-- **Heatmaps** - Matplotlib heatmaps showing annotation density
-- **DOCX** - Microsoft Word documents with colored span annotations
+- **Spans** - Labeled annotations in the text, as HTML (underlined with [spaCy's displaCy](https://spacy.io/api/displacy) or highlighted) or as Word document (DOCX)
+- **Dependency trees** - spaCy-style HTML/SVG and text trees
+- **Tables** - HTML/CSV/JSON/LaTeX tabular representation of annotations
+- **Heatmaps** - HTML heatmaps showing annotation density
 
 ## Quick start
 
-*(see [examples](examples/) for complete implementations)*
+*(see [examples](examples/) for complete implementations; run the snippets from the repository root)*
 
-### 1. Basic Span Visualization
+> The library is moving to a new interface in which `build()` returns a *view* that renders itself.
+> Spans already use it. Dependency trees, tables and heatmaps still use `visualize()`.
 
-We require a CAS file or `cassis.Cas` object containing text:
+### 1. Spans
 
 ```python
+from pathlib import Path
 from cassis import load_cas_from_xmi, load_typesystem
-from cas_visualizer import SpacySpanVisualizer
+from cas_visualizer import SpanVisualizer
 
-# Load CAS and TypeSystem
-cas = load_cas_from_xmi('../data/hagen.txt.xmi', typesystem=load_typesystem('../data/TypeSystem.xml'))
-ts = load_typesystem('../data/TypeSystem.xml')
+ts = load_typesystem(Path('data/TypeSystem.xml'))
+cas = load_cas_from_xmi(Path('data/hagen.txt.xmi'), typesystem=ts)
 
-# Create visualizer
-vis = SpacySpanVisualizer(ts)
+NE = 'de.tudarmstadt.ukp.dkpro.core.api.ner.type.NamedEntity'
 
-# Configure annotation types
-vis.add_type(name='de.tudarmstadt.ukp.dkpro.core.api.ner.type.NamedEntity', color='lightblue')
+# What to show
+vis = SpanVisualizer()
+vis.add_type(NE, feature='value')
+view = vis.build(cas, start=0, end=500)
 
-# Render to HTML
-html = vis.visualize(cas)
-print(html)  # Display in browser or save to file
+# How to show it
+html = view.to_html()                    # str
+html = view.to_html(style='highlight')   # colored text instead of underlines
+docx = view.to_docx()                    # bytes
+view.save('spans.html')                  # format is taken from the extension
+view.save('spans.docx')
 ```
 
-### 2. Configuration Examples
+In a Jupyter notebook, a view displays itself.
+
+Overlapping annotations are stacked with `style='underline'`. With `style='highlight'`, which is
+the default for DOCX, they raise an error unless you pass `allow_overlap=True`.
 
 **Map feature values to labels and colors:**
 
 ```python
-vis.add_feature(
-    name='de.tudarmstadt.ukp.dkpro.core.api.ner.type.NamedEntity',
-    feature='value',
-    value='PERSON',
-    label='Person',
-    color='lightblue'
-)
-vis.add_feature(
-    name='de.tudarmstadt.ukp.dkpro.core.api.ner.type.NamedEntity',
-    feature='value',
-    value='LOCATION',
-    label='Location',
-    color='lightgreen'
-)
+vis.add_feature(NE, feature='value', value='PERSON', label='Person', color='lightblue')
+vis.add_feature(NE, feature='value', value='LOCATION', label='Location', color='lightgreen')
 ```
 
-**Highlighting mode (instead of underlines):**
+**Add your own format:**
 
 ```python
-# Default is underline via SpanRenderer
-# Use HIGHLIGHT mode via EntityRenderer
-vis = SpacySpanVisualizer(ts)
-vis.render_mode = "HIGHLIGHT"  # or "UNDERLINE" (default)
+from cas_visualizer import SpanView
 
-html = vis.visualize(cas)
+SpanView.register('txt', lambda view: '\n'.join(view.text[s.begin:s.end] for s in view.spans))
+view.save('spans.txt')
 ```
 
-### 3. Other Visualizers
+### 2. Other visualizers
 
 **Dependency trees:**
 
 ```python
-from cas_visualizer import SpacyDependencyVisualizer, UdapiDependencyVisualizer
+from cas_visualizer import (
+    DependencyVisualizerConfig, SpacyDependencyVisualizer, UdapiDependencyVisualizer
+)
+
+dep_ts = load_typesystem(Path('data/dakoda_typesystem.xml'))
+dep_cas = load_cas_from_xmi(Path('data/SWI03_fD_Mo107_c.xmi'), typesystem=dep_ts).get_view('ctok')
+
+config = DependencyVisualizerConfig(
+    dep_type='org.dakoda.syntax.UDependency',
+    pos_type='de.tudarmstadt.ukp.dkpro.core.api.lexmorph.type.pos.POS',
+    span_type='de.tudarmstadt.ukp.dkpro.core.api.segmentation.type.Sentence',
+)
 
 # spaCy-style HTML
-dep_vis = SpacyDependencyVisualizer(ts)
-html = dep_vis.visualize(cas)
+html = SpacyDependencyVisualizer(dep_ts, config).visualize(dep_cas)
 
-# UDPipe format (string-based)
-udapi_vis = UdapiDependencyVisualizer(ts)
-conllu = udapi_vis.visualize(cas)
+# Text trees
+text = UdapiDependencyVisualizer(dep_ts, config).visualize(dep_cas)
 ```
 
 **Tables:**
@@ -103,75 +105,31 @@ html_output = table_vis.visualize(cas, output_format='html')
 ```python
 from cas_visualizer import HeatmapVisualizer
 
-heatmap_vis = HeatmapVisualizer(ts)
-heatmap_vis.add_type(name='de.tudarmstadt.ukp.dkpro.core.api.ner.type.NamedEntity')
-
-# Returns matplotlib Figure object
-fig = heatmap_vis.visualize(cas)
-fig.show()  # or fig.savefig('heatmap.png')
+heatmap_vis = HeatmapVisualizer(
+    ts,
+    token_type='de.tudarmstadt.ukp.dkpro.core.api.segmentation.type.Token',
+    types=[NE],
+)
+html = heatmap_vis.visualize(cas)
 ```
-
----
-
-## API Reference
-
-### Core Classes
-
-All visualizers inherit from the `Visualizer` base class:
-
-```python
-class Visualizer(abc.ABC):
-    """Base class for CAS visualizers."""
-    
-    def __init__(self, ts: str | Path | TypeSystem):
-        """Initialize with TypeSystem (file path or TypeSystem object)."""
-    
-    def add_type(self, name: str, feature: str | None = None, 
-                 color: str | None = None, label: str | None = None) -> None:
-        """Register a CAS type for visualization."""
-    
-    def add_feature(self, name: str, feature: str, value: Any,
-                    color: str | None = None, label: str | None = None) -> None:
-        """Map specific feature values to labels and colors."""
-    
-    def visualize(self, cas: Cas, *, start: int = 0, end: int = -1, 
-                  output_format: str = "html") -> str:
-        """Build and render visualization."""
-    
-    def list_types(self) -> list[str]:
-        """List registered type names."""
-    
-    def clear_types(self) -> None:
-        """Clear all type configurations."""
-```
-
-### Available Visualizers
-
-- **`SpacySpanVisualizer`** - HTML span visualization (underline or highlight)
-- **`DocxSpanVisualizer`** - DOCX document with colored spans  
-- **`TableVisualizer`** - Tabular representation (CSV/HTML)
-- **`SpacyDependencyVisualizer`** - spaCy-style dependency tree HTML
-- **`UdapiDependencyVisualizer`** - UDPipe conllu format
-- **`HeatmapVisualizer`** - Matplotlib annotation density heatmap
 
 ---
 
 ## Architecture
 
-The library is organized into separate modules for each visualizer type:
+- **Visualizer**: decides *what* to show. `build(cas, start, end)` collects the configured
+  annotations into a view.
+- **View**: plain data, independent of the CAS and of any rendering library. Offers
+  `to_<format>()`, `render(format, **options)` and `save(path, **options)`.
+- **Renderer**: a function `(view, **options) -> str | bytes`, registered per view class and format.
 
-- `cas_visualizer/_base.py` - Base classes (`Visualizer`, `VisualizerException`, `TypeConfig`)
-- `cas_visualizer/span.py` - Span visualizers
-- `cas_visualizer/dependency.py` - Dependency tree visualizers
-- `cas_visualizer/table.py` - Table visualizer
-- `cas_visualizer/heatmap.py` - Heatmap visualizer
-- `cas_visualizer/util.py` - Utility functions
-- `cas_visualizer/__init__.py` - Public API exports
-
-All visualizers follow a consistent interface:
-1. **`build(cas, start, end)`** - Build internal representation
-2. **`render(spec, output_format)`** - Render to output format
-3. **`visualize(cas, output_format)`** - Convenience method combining both
+| Module | Content |
+|---|---|
+| `view.py` | `View` base class with the renderer registry |
+| `span.py` | `SpanVisualizer`, `SpanView`, `Span` |
+| `render/` | Renderers |
+| `dependency.py`, `table.py`, `heatmap.py` | Visualizers not converted yet (`visualize()` returns a string) |
+| `_base.py` | Type, label and color configuration; base class of the unconverted visualizers |
 
 ---
 
@@ -224,7 +182,7 @@ The project uses GitHub Actions for:
 - **Type checking** with mypy
 - **Coverage** reporting
 
-Workflows run on every push and pull request to `main` and `develop` branches.
+Workflows run on every push and pull request to `master`.
 
 ---
 
