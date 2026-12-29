@@ -1,39 +1,27 @@
 import tempfile
 import webbrowser
 from pathlib import Path
+
+from cas_visualizer import SpanVisualizer
 from cas_visualizer.util import ensure_cas, ensure_typesystem
-from cas_visualizer.visualizer import SpacySpanVisualizer
 
-ts = ensure_typesystem(Path(__file__).parent.parent / 'data' / 'TypeSystem.xml')
+DATA = Path(__file__).parent.parent / "data"
+T_ENT = "de.tudarmstadt.ukp.dkpro.core.api.ner.type.NamedEntity"
 
-# DKPro full type name for NamedEntity
-T_ENT = 'de.tudarmstadt.ukp.dkpro.core.api.ner.type.NamedEntity'
+cas = ensure_cas(DATA / "hagen.txt.xmi", ensure_typesystem(DATA / "TypeSystem.xml"))
 
-span_vis = SpacySpanVisualizer(ts, page=True)
+# What to show: use the feature "value" as label, with a fixed color for one of the values
+vis = SpanVisualizer()
+vis.add_type(T_ENT, feature="value")
+vis.add_feature(T_ENT, feature="value", value="MISC", color="rosybrown")
+view = vis.build(cas)
 
-# Configure the type; you can set feature here or via add_feature below
-span_vis.add_type(name=T_ENT, feature="value")
-# Alternatively: span_vis.add_type(name=T_ENT) and let add_feature assign the feature
+# How to show it: the same view can be rendered in different styles and formats
+out = Path(tempfile.mkdtemp())
+for style in ("underline", "highlight"):
+    path = view.save(out / f"{style}.html", style=style)
+    webbrowser.open(path.as_uri())
 
-# Map specific feature values to colors (LOCATION gets a default color from the iterator)
-span_vis.add_feature(name=T_ENT, feature="value", value="MISC", color="rosybrown")
-span_vis.add_feature(name=T_ENT, feature="value", value="LOCATION")
-# Example of mapping a different feature (uncomment if present in your TS)
-# span_vis.add_feature(name=T_ENT, feature="identifier", value="XXX")
-
-# Add another annotation type (optional)
-# span_vis.add_type(name='de.tudarmstadt.ukp.dkpro.core.api.anomaly.type.GrammarAnomaly', feature='description')
-
-# Change span style to highlight (optional; default is UNDERLINE)
-# span_vis.selected_span_type = SpacySpanVisualizer.HIGHLIGHT
-
-cas = ensure_cas(Path(__file__).parent.parent / 'data' / 'hagen.txt.xmi', ts)
-
-# Visualize (output_format must be 'html')
-html = span_vis.visualize(cas, output_format='html')
-
-# Render HTML in Browser
-with tempfile.NamedTemporaryFile('w', delete=False, suffix='.html', encoding='utf-8') as f:
-    f.write(html)
-    url = Path(f.name).as_uri()
-webbrowser.open(url)
+# For papers and slides; needs the png extra
+image = view.save(out / "spans.png", width=600, scale=3)
+print(f"Saved {image}")

@@ -1,162 +1,138 @@
-import json
 import csv
+import json
 from io import StringIO
 
-import pandas as pd
 import pytest
 from cassis import Cas
 
-from cas_visualizer.visualizer import TableVisualizer, VisualizerException
+from cas_visualizer import TableRow, TableView, TableVisualizer, VisualizerException
 
-from tests.fixtures import *
-
-TS = 'data/TypeSystem.xml'
 T_ENT = "de.tudarmstadt.ukp.dkpro.core.api.ner.type.NamedEntity"
+T_SENT = "de.tudarmstadt.ukp.dkpro.core.api.segmentation.type.Sentence"
+COLUMNS = ["text", "type", "feature", "value", "begin", "end"]
+
+VIEW = TableView(
+    (
+        TableRow("saw", T_ENT, "value", "VERB", 2, 5),
+        TableRow("Tür", T_ENT, "value", "<b>A & B</b>", 8, 11),
+    )
+)
 
 
-@pytest.fixture()
-def cas_entities(typesystem):
-    """
-    CAS with text "I saw a dog."
-    Entities:
-      - "saw" value="VERB"
-      - "dog" value="ANIMAL <strong>bold</strong>" (to test HTML escaping)
-    """
+# ---------- build ----------
+
+
+def entities(**options):
+    vis = TableVisualizer(**options)
+    vis.add_type(T_ENT, feature="value")
+    return vis
+
+
+def test_build(cas_single_sentence):
+    assert entities().build(cas_single_sentence).rows == (
+        TableRow("saw", T_ENT, "value", "VERB", 2, 5),
+        TableRow("dog", T_ENT, "value", "ANIMAL", 8, 11),
+    )
+
+
+def test_build_without_feature(cas_single_sentence):
+    rows = TableVisualizer([T_ENT]).build(cas_single_sentence).rows
+    assert [(r.text, r.feature, r.value) for r in rows] == [
+        ("saw", None, None),
+        ("dog", None, None),
+    ]
+
+
+def test_build_range(cas_single_sentence):
+    # Partially covered annotations are left out
+    rows = entities().build(cas_single_sentence, start=3).rows
+    assert [r.text for r in rows] == ["dog"]
+    with pytest.raises(VisualizerException, match="Invalid range"):
+        entities().build(cas_single_sentence, end=99)
+
+
+@pytest.mark.parametrize("sort, expected", [(True, [0, 2, 8]), (False, [2, 8, 0])])
+def test_build_order(cas_single_sentence, sort, expected):
+    rows = TableVisualizer([T_ENT, T_SENT], sort=sort).build(cas_single_sentence).rows
+    assert [r.begin for r in rows] == expected
+    assert {r.begin: r.type for r in rows} == {0: T_SENT, 2: T_ENT, 8: T_ENT}
+
+
+def test_build_empty(typesystem):
     cas = Cas(typesystem=typesystem)
-    cas.sofa_string = "I saw a dog."
-
-    ENT_T = typesystem.get_type(T_ENT)
-
-    e_saw = ENT_T(begin=2, end=5, value="VERB")
-    e_dog = ENT_T(begin=8, end=11, value="ANIMAL <strong>bold</strong>")
-    cas.add(e_saw)
-    cas.add(e_dog)
-
-    return cas
+    cas.sofa_string = "nothing"
+    with pytest.raises(VisualizerException, match="No annotations"):
+        entities().build(cas)
+    view = entities(strict=False).build(cas)
+    assert view.rows == ()
+    for fmt in view.formats():
+        view.render(fmt)
 
 
-def test_build_basic_dataframe(typesystem, cas_entities):
-    tv = TableVisualizer(typesystem)
-    tv.add_type(T_ENT, feature="value")
-
-    df = tv.build(cas_entities)
-
-    # Expected columns and row count
-    assert list(df.columns) == ["text", "feature", "value", "begin", "end"]
-    assert len(df) == 2
-
-    # Sorted by begin/end by default
-    texts = list(df["text"])
-    assert texts == ["saw", "dog"]
-
-    # Feature/value mapping as configured
-    assert set(df["feature"]) == {"value"}
-    assert set(df["value"]) == {"VERB", "ANIMAL <strong>bold</strong>"}
+def test_build_unknown_feature(cas_single_sentence):
+    vis = TableVisualizer()
+    vis.add_type(T_ENT, feature="nope")
+    with pytest.raises(VisualizerException, match="nope"):
+        vis.build(cas_single_sentence)
 
 
-def test_build_empty_when_no_types(typesystem, cas_entities):
-    tv = TableVisualizer(typesystem)
-    df = tv.build(cas_entities)
-    assert df.empty
+def test_build_feature_path(typesystem):
+    dkpro = "de.tudarmstadt.ukp.dkpro.core.api"
+    token_type = f"{dkpro}.segmentation.type.Token"
+    cas = Cas(typesystem=typesystem)
+    cas.sofa_string = "a b"
+    pos = typesystem.get_type(f"{dkpro}.lexmorph.type.pos.POS")(begin=0, end=1, PosValue="X")
+    cas.add(typesystem.get_type(token_type)(begin=0, end=1, pos=pos))
+    cas.add(typesystem.get_type(token_type)(begin=2, end=3))
+    vis = TableVisualizer()
+    vis.add_type(token_type, feature="pos.PosValue")
+    assert [r.value for r in vis.build(cas).rows] == ["X", None]
 
 
-def test_visualize_equals_render_default_html(typesystem, cas_entities):
-    tv = TableVisualizer(typesystem)  # default_format='html'
-    tv.add_type(T_ENT, feature="value")
-
-    # visualize should equal render(build(...)) for default format
-    expected = tv.render(tv.build(cas_entities), output_format="html")
-    actual = tv.visualize(cas_entities)
-    assert isinstance(actual, str)
-    assert actual == expected
+# ---------- renderers ----------
 
 
-def test_render_html(typesystem, cas_entities):
-    tv = TableVisualizer(typesystem)
-    tv.add_type(T_ENT, feature="value")
-
-    df = tv.build(cas_entities)
-    html = tv.render(df, output_format="html")
-    assert isinstance(html, str)
-    assert "<table" in html
-    assert "saw" in html and "dog" in html
+def test_dataframe():
+    df = VIEW.to_dataframe()
+    assert list(df.columns) == COLUMNS
+    assert list(df["begin"]) == [2, 8]
 
 
-def test_render_csv(typesystem, cas_entities):
-    tv = TableVisualizer(typesystem)
-    tv.add_type(T_ENT, feature="value")
-
-    df = tv.build(cas_entities)
-    csv_text = tv.render(df, output_format="csv")
-
-    # Parse CSV to verify headers and rows
-    sio = StringIO(csv_text)
-    reader = csv.reader(sio)
-    rows = list(reader)
-    # First row is header
-    assert rows[0] == ["text", "feature", "value", "begin", "end"]
-    # Next rows contain our values
-    assert rows[1][0] == "saw"
-    assert rows[2][0] == "dog"
+def test_html():
+    html = VIEW.to_html()
+    assert html.startswith("<table")
+    assert "&lt;b&gt;A &amp; B&lt;/b&gt;" in html
+    page = VIEW.to_html(page=True, title="My table")
+    assert page.startswith("<!doctype html>") and "<title>My table</title>" in page
 
 
-def test_render_json_default_records(typesystem, cas_entities):
-    tv = TableVisualizer(typesystem)
-    tv.add_type(T_ENT, feature="value")
-
-    df = tv.build(cas_entities)
-    json_text = tv.render(df, output_format="json")
-    data = json.loads(json_text)
-    assert isinstance(data, list)
-    assert len(data) == 2
-    assert set(data[0].keys()) == {"text", "feature", "value", "begin", "end"}
-    assert {d["text"] for d in data} == {"saw", "dog"}
+def test_csv():
+    rows = list(csv.reader(StringIO(VIEW.to_csv())))
+    assert rows == [
+        COLUMNS,
+        ["saw", T_ENT, "value", "VERB", "2", "5"],
+        ["Tür", T_ENT, "value", "<b>A & B</b>", "8", "11"],
+    ]
+    assert VIEW.to_csv(sep="\t").startswith("text\ttype\tfeature")
 
 
-def test_render_json_orient_split(typesystem, cas_entities):
-    tv = TableVisualizer(typesystem)
-    tv.add_type(T_ENT, feature="value")
-
-    df = tv.build(cas_entities)
-    json_text = tv.render(df, output_format="json", render_options={"orient": "split"})
-    data = json.loads(json_text)
-    # Expect 'columns' and 'data' keys for split orient
-    assert set(data.keys()) == {"index", "columns", "data"}
-    assert data["columns"] == ["text", "feature", "value", "begin", "end"]
-    assert len(data["data"]) == 2
+def test_json():
+    data = json.loads(VIEW.to_json())
+    assert data[0] == dict(zip(COLUMNS, ["saw", T_ENT, "value", "VERB", 2, 5]))
+    assert set(json.loads(VIEW.to_json(orient="split"))) == {"index", "columns", "data"}
 
 
-def test_render_latex(typesystem, cas_entities):
-    tv = TableVisualizer(typesystem)
-    tv.add_type(T_ENT, feature="value")
-
-    df = tv.build(cas_entities)
-    tex = tv.render(df, output_format="latex")
-    assert isinstance(tex, str)
-    assert "\\begin{tabular" in tex
-    assert "saw" in tex and "dog" in tex
+def test_latex():
+    latex = VIEW.to_latex()
+    assert "\\begin{tabular" in latex
+    assert "A \\& B" in latex
 
 
-def test_render_unsupported_format(typesystem, cas_entities):
-    tv = TableVisualizer(typesystem)
-    tv.add_type(T_ENT, feature="value")
-
-    df = tv.build(cas_entities)
-    with pytest.raises(VisualizerException):
-        _ = tv.render(df, output_format="xlsx")  # unsupported
+@pytest.mark.parametrize("suffix", ["csv", "html", "json", "tex"])
+def test_save(tmp_path, suffix):
+    assert "saw" in VIEW.save(tmp_path / f"table.{suffix}").read_text(encoding="utf-8")
 
 
-# ------------------------------
-# TableVisualizer (basic)
-# ------------------------------
-
-def test_table_visualizer_visualize_uses_output_format(typesystem, cas_single_sentence):
-    tv = TableVisualizer(typesystem)
-    tv.add_type(T_ENT, feature="value")
-    out = tv.visualize(cas_single_sentence, output_format='json')
-    data = json.loads(out)
-    assert isinstance(data, list)
-    assert len(data) == 2
-    # content sanity
-    texts = {row["text"] for row in data}
-    assert texts == {"saw", "dog"}
+def test_unsupported_format():
+    with pytest.raises(VisualizerException, match="Supported formats"):
+        VIEW.render("xlsx")

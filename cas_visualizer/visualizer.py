@@ -6,35 +6,38 @@ Users can import from this module or directly from cas_visualizer package.
 
 Examples:
     From this module:
-    >>> from cas_visualizer.visualizer import SpacySpanVisualizer
-    
+    >>> from cas_visualizer.visualizer import SpanVisualizer
+
     Or directly from package:
-    >>> from cas_visualizer import SpacySpanVisualizer
+    >>> from cas_visualizer import SpanVisualizer
 """
 
-from cas_visualizer._base import Visualizer, VisualizerException, TypeConfig
-from cas_visualizer.span import SpacySpanVisualizer, DocxSpanVisualizer
-from cas_visualizer.table import TableVisualizer
+from cas_visualizer._base import TypeConfig, VisualizerException
 from cas_visualizer.dependency import (
-    UdapiDependencyVisualizer,
-    SpacyDependencyVisualizer,
-    DependencyVisualizerConfig,
-    DependencyFeatureConfig,
-    UdapiTreeConfig,
+    DependencySentence,
+    DependencyToken,
+    DependencyView,
+    DependencyVisualizer,
 )
-from cas_visualizer.heatmap import HeatmapVisualizer
+from cas_visualizer.heatmap import HeatmapView, HeatmapVisualizer
+from cas_visualizer.span import Span, SpanView, SpanVisualizer
+from cas_visualizer.table import TableRow, TableView, TableVisualizer
+from cas_visualizer.view import View
 
 __all__ = [
-    "Visualizer",
     "VisualizerException",
     "TypeConfig",
-    "SpacySpanVisualizer",
-    "DocxSpanVisualizer",
+    "Span",
+    "SpanView",
+    "SpanVisualizer",
+    "View",
+    "TableRow",
+    "TableView",
     "TableVisualizer",
-    "UdapiDependencyVisualizer",
-    "SpacyDependencyVisualizer",
-    "DependencyVisualizerConfig",
-    "DependencyFeatureConfig",
-    "UdapiTreeConfig",
+    "DependencySentence",
+    "DependencyToken",
+    "DependencyView",
+    "DependencyVisualizer",
+    "HeatmapView",
     "HeatmapVisualizer",
 ]
