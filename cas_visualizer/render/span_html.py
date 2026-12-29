@@ -3,6 +3,7 @@ from __future__ import annotations
 from html import escape
 from typing import TYPE_CHECKING
 
+from cas_visualizer.render._colors import text_color
 from cas_visualizer.render._segments import check_style, require_no_overlap, split_segments
 from cas_visualizer.render._text_width import text_width
 from cas_visualizer.view import wrap_html_page
@@ -59,14 +60,16 @@ def _highlight(view: SpanView, allow_overlap: bool) -> str:
         color = escape(segment.active[-1].color or DEFAULT_COLOR)
         left, right = ("0.35em" if starts else "0"), ("0.35em" if ending else "0")
         labels = "".join(
-            f'<span style="background: {escape(s.color or DEFAULT_COLOR)}; font-size: 0.8em; '
+            f'<span style="background: {escape(s.color or DEFAULT_COLOR)}; '
+            f"color: {text_color(s.color or DEFAULT_COLOR)}; font-size: 0.8em; "
             "font-weight: bold; line-height: 1; border-radius: 0.35em; padding: 0.2em; "
             f'vertical-align: middle; margin-left: 0.4em">{escape(s.label)}</span>'
             for s in ending
             if s.label
         )
         parts.append(
-            f'<mark class="entity" style="background: {color}; line-height: 1; '
+            f'<mark class="entity" style="background: {color}; '
+            f"color: {text_color(segment.active[-1].color or DEFAULT_COLOR)}; line-height: 1; "
             f"padding: 0.45em {right} 0.45em {left}; "
             f'border-radius: {left} {right} {right} {left}">{text}{labels}</mark>'
         )
@@ -97,7 +100,8 @@ def _underline(view: SpanView) -> str:
                 labels.append(
                     # Two elements, because em refers to the font size of the text
                     f'<span style="position: absolute; left: 0; top: calc({top})">'
-                    f'<span style="display: block; background: {color}; color: #000; '
+                    f'<span style="display: block; background: {color}; '
+                    f"color: {text_color(span.color or DEFAULT_COLOR)}; "
                     f"font: bold {LABEL_SIZE}px/11px Arial, sans-serif; padding: 3px 3px 0; "
                     "border-radius: 0 0 3px 3px; white-space: nowrap; user-select: none"
                     f'">{escape(span.label)}</span></span>'

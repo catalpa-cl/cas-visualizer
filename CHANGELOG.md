@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.3.1 (2026-12-29)
+
+### Changed
+
+- Documents without matching annotations no longer raise an error by default. Spans and relations show
+  the plain text, tables are empty and heatmaps have no colored cells, so that a single document does
+  not stop the processing of many. Pass `strict=True` to get the `VisualizerException` of 0.2.0 and
+  0.3.0. Dependency and constituency trees still raise it by default
+- `pyproject.toml` uses the standard format, so that uv and pip can be used for development
+
+### Fixed
+
+- Text on dark span colors is white instead of black, in labels and highlighted text
+- Heatmaps of documents without tokens can be saved as PNG
+
 ## 0.3.0 (2026-12-29)
 
 A redesign of the interface. **Code written for 0.2.0 has to be adapted**, see

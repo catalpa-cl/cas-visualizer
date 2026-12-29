@@ -72,10 +72,10 @@ class SpanVisualizer(AnnotationSelection):
 
     Parameters:
     - types: names of the annotation types to show; use add_type / add_feature for more control
-    - strict: raise if there is nothing to show
+    - strict: raise if there is nothing to show, instead of returning a view without annotations
     """
 
-    def __init__(self, types: Iterable[str] = (), *, strict: bool = True):
+    def __init__(self, types: Iterable[str] = (), *, strict: bool = False):
         super().__init__()
         self._strict = strict
         for name in types:

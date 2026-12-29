@@ -113,16 +113,16 @@ def test_cyclic_chain_ends(cas):
 
 
 def test_range(cas):
-    view = relation_visualizer(strict=False).build(cas, start=6)
+    view = relation_visualizer().build(cas, start=6)
     assert view.spans == (Span(9, 18, "ORG", "gold"),)
     assert view.relations == ()
     with pytest.raises(VisualizerException, match="No relations"):
-        relation_visualizer().build(cas, start=6)
+        relation_visualizer(strict=True).build(cas, start=6)
 
 
 def test_incomplete_relation_is_skipped(cas):
     cas.select(RELATION)[0].target = None
-    assert relation_visualizer(strict=False).build(cas).relations == ()
+    assert relation_visualizer().build(cas).relations == ()
 
 
 def test_errors(cas):

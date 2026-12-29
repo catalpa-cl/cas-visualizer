@@ -66,8 +66,8 @@ def test_strict(typesystem):
     cas = Cas(typesystem=typesystem)
     cas.sofa_string = "nothing here"
     with pytest.raises(VisualizerException):
-        SpanVisualizer([T_ENT]).build(cas)
-    view = SpanVisualizer([T_ENT], strict=False).build(cas)
+        SpanVisualizer([T_ENT], strict=True).build(cas)
+    view = SpanVisualizer([T_ENT]).build(cas)
     for style in ("underline", "highlight"):
         assert "nothing" in view.to_html(style=style)
     assert runs_of(view.to_docx())[0].text == "nothing here"

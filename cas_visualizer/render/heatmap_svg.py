@@ -53,7 +53,8 @@ def render_heatmap_svg(
     size = cell_px
     if width_px is not None and cols:
         size = min(cell_px, max(width_px // cols, 1))
-    width, height = cols * size, len(view.rows) * size
+    # Without tokens, an image of size 0 would be invalid
+    width, height = max(cols, 1) * size, max(len(view.rows), 1) * size
 
     # One path per look, made of horizontal bars: compact, and no seams between neighbours
     top = max((count for row in view.rows for count in row), default=0)

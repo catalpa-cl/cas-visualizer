@@ -7,6 +7,7 @@ from itertools import groupby
 from typing import TYPE_CHECKING
 
 from cas_visualizer._base import VisualizerException
+from cas_visualizer.render._colors import text_color
 from cas_visualizer.render._segments import Segment, check_style, require_no_overlap, split_segments
 from cas_visualizer.render._text_width import DEFAULT_FONT, has_known_width, text_width
 from cas_visualizer.render.png import svg_to_png
@@ -255,7 +256,11 @@ def _label_width(label: str, style: SpanStyle) -> float:
 def draw_text(piece: Piece, y: float, style: SpanStyle) -> str:
     # Makes other fonts fit the layout
     fit = f' textLength="{piece.width:.1f}"' if has_known_width(piece.text) else ""
-    return f'<text x="{piece.x:.1f}" y="{y:.1f}"{fit}>{escape(piece.text)}</text>'
+    fill = ""
+    if style.highlight and piece.segment.active:
+        color = text_color(piece.segment.active[-1].color or DEFAULT_COLOR, style.color)
+        fill = f' fill="{escape(color)}"' if color != style.color else ""
+    return f'<text x="{piece.x:.1f}" y="{y:.1f}"{fit}{fill}>{escape(piece.text)}</text>'
 
 
 def _label(label: str, x: float, y: float, style: SpanStyle, fill: str) -> str:
@@ -291,13 +296,14 @@ def _highlights(line: list[Piece], y: float, style: SpanStyle) -> tuple[list[str
                     continue
                 x += LABEL_GAP
                 label_fill = escape(span.color or DEFAULT_COLOR)
+                label_color = escape(text_color(span.color or DEFAULT_COLOR, style.color))
                 width = _label_width(span.label, style)
                 shapes.append(
                     f'<rect x="{x:.1f}" y="{y + 0.1 * style.size:.1f}" width="{width:.1f}" '
                     f'height="{style.size:.1f}" rx="3" fill="{label_fill}"/>'
                 )
                 baseline = y + 0.1 * style.size + 0.5 * style.size + 0.36 * style.label_size
-                shapes.append(_label(span.label, x + 3, baseline, style, escape(style.color)))
+                shapes.append(_label(span.label, x + 3, baseline, style, label_color))
                 x += width
     right = max((piece.x + piece.width + piece.after for piece in line), default=0)
     return shapes, right, 1.8 * style.size
@@ -340,7 +346,8 @@ def draw_underlines(
                 f'<rect x="{label_x:.1f}" y="{top:.1f}" width="{width:.1f}" height="14" rx="2" '
                 f'fill="{color}"/>'
             )
-            shapes.append(_label(fragment.span.label or "", label_x + 3, top + 11, style, "#000"))
+            fill = text_color(fragment.span.color or DEFAULT_COLOR)
+            shapes.append(_label(fragment.span.label or "", label_x + 3, top + 11, style, fill))
     return shapes, right, 1.5 * style.size + (len(taken) * ROW_HEIGHT + 4 if taken else 0)
 
 
