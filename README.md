@@ -16,9 +16,16 @@ The `cas_visualizer` library provides multiple ways to visualize Common Analysis
 See the [gallery](https://github.com/catalpa-cl/cas-visualizer/blob/master/GALLERY.md) for all styles
 and the code that produces them.
 
+Coming from version 0.2.0? The interface has changed, see the
+[migration notes](https://github.com/catalpa-cl/cas-visualizer/blob/master/CHANGELOG.md#migrating-from-020).
+
 ## Quick start
 
-*(see [examples](examples/) for complete implementations; run the snippets from the repository root)*
+```bash
+pip install cas-visualizer          # or 'cas-visualizer[png]' for PNG export
+```
+
+*(see [examples](https://github.com/catalpa-cl/cas-visualizer/tree/master/examples) for complete implementations; run the snippets from the repository root)*
 
 All visualizers work the same way: `build()` returns a *view*, which renders itself.
 
@@ -103,7 +110,7 @@ If two connected annotations are on different lines, a short arc at each of them
 `↓ Berlin` continues on a line below, `↑ Bob` on a line above.
 
 The sample files contain no such annotations;
-[relation_example.py](examples/relation_example.py) creates some.
+[relation_example.py](https://github.com/catalpa-cl/cas-visualizer/blob/master/examples/relation_example.py) creates some.
 
 ### 3. Dependency trees
 
@@ -231,7 +238,7 @@ Text is drawn in Arial or a similar font. On servers without any of them, instal
 ### Setup
 
 ```bash
-git clone https://github.com/zesch/cas-visualizer.git
+git clone https://github.com/catalpa-cl/cas-visualizer.git
 cd cas-visualizer
 poetry install --extras png
 ```
@@ -265,7 +272,7 @@ poetry run mypy cas_visualizer/
 
 ### Gallery
 
-[GALLERY.md](GALLERY.md) and its images are created by a script. Run it after changing how something
+[GALLERY.md](https://github.com/catalpa-cl/cas-visualizer/blob/master/GALLERY.md) and its images are created by a script. Run it after changing how something
 looks, and commit the result:
 
 ```bash
@@ -288,11 +295,15 @@ Workflows run on every push and pull request to `master`.
 
 Only for maintainers:
 
-1. Update version in `pyproject.toml`
-2. Run `poetry build`
-3. Push to GitHub - CI/CD will handle the rest (when release automation is configured)
+1. Update the version in `pyproject.toml` and add the changes to `CHANGELOG.md`
+2. Merge to `master` and wait for the CI
+3. On the updated `master`, build and upload to PyPI:
 
-Or manually:
-```bash
-poetry publish
-```
+   ```bash
+   poetry publish --build
+   ```
+4. Tag the version:
+
+   ```bash
+   git tag v0.3.0 && git push origin v0.3.0
+   ```
