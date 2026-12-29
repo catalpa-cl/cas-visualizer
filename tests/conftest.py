@@ -1,11 +1,15 @@
-import pytest
 from pathlib import Path
+
+import pytest
 from cassis import Cas
+
 from cas_visualizer.util import ensure_typesystem
 
-@pytest.fixture(scope='module')
+
+@pytest.fixture(scope="module")
 def typesystem():
-    return ensure_typesystem(Path(__file__).parent.parent / 'data' / 'dakoda_typesystem.xml')
+    return ensure_typesystem(Path(__file__).parent.parent / "data" / "dakoda_typesystem.xml")
+
 
 @pytest.fixture()
 def cas_single_sentence(typesystem):
@@ -44,9 +48,7 @@ def cas_single_sentence(typesystem):
         cas.add(p)
 
     # Tokens
-    t_I, t_saw, t_a, t_dog = (
-        TOK_T(begin=p.begin, end=p.end) for p in (p_I, p_saw, p_a, p_dog)
-    )
+    t_I, t_saw, t_a, t_dog = (TOK_T(begin=p.begin, end=p.end) for p in (p_I, p_saw, p_a, p_dog))
     for t in (t_I, t_saw, t_a, t_dog):
         cas.add(t)
 
@@ -98,10 +100,11 @@ def cas_two_sentences(typesystem):
     p_saw = POS_T(begin=2, end=5, PosValue="VERB")
     p_a = POS_T(begin=6, end=7, PosValue="DET")
     p_dog = POS_T(begin=8, end=11, PosValue="NOUN")
-    cas.add(p_I); cas.add(p_saw); cas.add(p_a); cas.add(p_dog)
-    t_I, t_saw, t_a, t_dog = (
-        TOK_T(begin=p.begin, end=p.end) for p in (p_I, p_saw, p_a, p_dog)
-    )
+    cas.add(p_I)
+    cas.add(p_saw)
+    cas.add(p_a)
+    cas.add(p_dog)
+    t_I, t_saw, t_a, t_dog = (TOK_T(begin=p.begin, end=p.end) for p in (p_I, p_saw, p_a, p_dog))
     for t in (t_I, t_saw, t_a, t_dog):
         cas.add(t)
     sent1 = SENT_T(begin=0, end=12)
@@ -118,9 +121,11 @@ def cas_two_sentences(typesystem):
     # Sentence 2 and POS
     p_It = POS_T(begin=13, end=15, PosValue="PRON")
     p_barked = POS_T(begin=16, end=22, PosValue="VERB")
-    cas.add(p_It); cas.add(p_barked)
+    cas.add(p_It)
+    cas.add(p_barked)
     t_It, t_barked = (TOK_T(begin=p.begin, end=p.end) for p in (p_It, p_barked))
-    cas.add(t_It); cas.add(t_barked)
+    cas.add(t_It)
+    cas.add(t_barked)
     sent2 = SENT_T(begin=13, end=23)
     cas.add(sent2)
     # Entity S2
@@ -130,4 +135,3 @@ def cas_two_sentences(typesystem):
     cas.add(DEP_T(Governor=t_barked, Dependent=t_It, DependencyType="nsubj"))
 
     return cas
-

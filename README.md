@@ -11,8 +11,7 @@ The `cas_visualizer` library provides multiple ways to visualize Common Analysis
 
 *(see [examples](examples/) for complete implementations; run the snippets from the repository root)*
 
-> The library is moving to a new interface in which `build()` returns a *view* that renders itself.
-> Only tables still use `visualize()`.
+All visualizers work the same way: `build()` returns a *view*, which renders itself.
 
 ### 1. Spans
 
@@ -104,11 +103,13 @@ view = HeatmapVisualizer([NE], row_mode='flat', max_cols=50).build(cas)
 ```python
 from cas_visualizer import TableVisualizer
 
-table_vis = TableVisualizer(ts)
-table_vis.add_type(name=NE)
+vis = TableVisualizer()
+vis.add_type(NE, feature='value')
+view = vis.build(cas)
 
-csv_output = table_vis.visualize(cas, output_format='csv')
-html_output = table_vis.visualize(cas, output_format='html')
+html = view.to_html()
+view.save('entities.csv')          # also json and tex
+df = view.to_dataframe()           # pandas
 ```
 
 ### PNG export
@@ -140,8 +141,8 @@ Dependency trees use Arial. On Linux, install a substitute such as Liberation Sa
 | `dependency.py` | `DependencyVisualizer`, `DependencyView` and its sentences and tokens |
 | `heatmap.py` | `HeatmapVisualizer`, `HeatmapView` |
 | `render/` | Renderers, and the SVG to PNG conversion |
-| `table.py` | Not converted yet (`visualize()` returns a string) |
-| `_base.py` | Type, label and color configuration; base class of the table visualizer |
+| `table.py` | `TableVisualizer`, `TableView`, `TableRow` |
+| `_base.py` | Type, label and color configuration, helpers for `build()` |
 
 ---
 
@@ -180,10 +181,6 @@ poetry run flake8 cas_visualizer/ tests/
 
 # Type check
 poetry run mypy cas_visualizer/
-
-# Or use pre-commit hooks
-pre-commit install
-pre-commit run --all-files
 ```
 
 ### CI/CD

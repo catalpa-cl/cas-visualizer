@@ -13,7 +13,6 @@ from cas_visualizer import (
     DependencyVisualizer,
     VisualizerException,
 )
-from tests.fixtures import *
 
 DKPRO = "de.tudarmstadt.ukp.dkpro.core.api"
 T_DEP = "org.dakoda.syntax.UDependency"
@@ -142,7 +141,9 @@ def test_svg_contains_all_sentences_without_overlap():
     assert len(inner) == 2
     first, second = inner
     assert float(second.getAttribute("y")) == float(first.getAttribute("height"))
-    assert float(outer.getAttribute("height")) == sum(float(s.getAttribute("height")) for s in inner)
+    assert float(outer.getAttribute("height")) == sum(
+        float(s.getAttribute("height")) for s in inner
+    )
 
 
 def test_svg_ids_are_unique():

@@ -8,7 +8,6 @@ from cassis import Cas
 from docx.enum.text import WD_COLOR_INDEX
 
 from cas_visualizer import Span, SpanView, SpanVisualizer, View, VisualizerException
-from tests.fixtures import *
 
 T_ENT = "de.tudarmstadt.ukp.dkpro.core.api.ner.type.NamedEntity"
 

@@ -1,15 +1,11 @@
 from __future__ import annotations
 
-import abc
 from dataclasses import dataclass, field
 from itertools import cycle
-from pathlib import Path
-from typing import Any, Iterator
+from typing import Any, ItemsView, Iterator
 
-from cassis import Cas, TypeSystem
+from cassis import Cas
 from cassis.typesystem import FeatureStructure
-
-from cas_visualizer.util import ensure_typesystem
 
 
 class VisualizerException(Exception):
@@ -22,6 +18,7 @@ class VisualizerException(Exception):
     - requested output format is unsupported,
     - spec cannot be produced (e.g., misaligned annotation boundaries).
     """
+
     pass
 
 
@@ -54,19 +51,21 @@ def require_type(cas: Cas, type_name: str, *features: str) -> None:
 
 # ---------- Type configuration ----------
 
+
 @dataclass
 class TypeConfig:
     """
     Per-type configuration used by visualizers.
 
     Fields:
-    - name: fully qualified CAS type name (e.g., "de.tudarmstadt.ukp.dkpro.core.api.ner.type.NamedEntity")
+    - name: fully qualified CAS type name (e.g., "my.types.NamedEntity")
     - feature: feature name to use for labels (e.g., "value"); if None, no label
     - default_color: fallback color for this type
     - default_label: fallback label if feature value is missing
     - value_labels: raw feature value -> display label mapping
     - label_colors: display label -> color mapping
     """
+
     name: str
     feature: str | None = None
     default_color: str | None = None
@@ -101,19 +100,32 @@ class TypeConfig:
 
 # ---------- Annotation selection ----------
 
+
 class AnnotationSelection:
     """
     Which annotation types to show, and with which labels and colors.
     """
+
     def __init__(self) -> None:
         # Registered type configs keyed by full type path
         self._type_configs: dict[str, TypeConfig] = {}
 
         # Default color iterator (cycled, never exhausted)
         color_list = [
-            "lightgreen", "orangered", "orange", "plum", "palegreen",
-            "mediumseagreen", "steelblue", "skyblue", "navajowhite",
-            "mediumpurple", "rosybrown", "silver", "gray", "paleturquoise",
+            "lightgreen",
+            "orangered",
+            "orange",
+            "plum",
+            "palegreen",
+            "mediumseagreen",
+            "steelblue",
+            "skyblue",
+            "navajowhite",
+            "mediumpurple",
+            "rosybrown",
+            "silver",
+            "gray",
+            "paleturquoise",
         ]
         self._default_colors: Iterator[str] = cycle(color_list)
 
@@ -155,7 +167,9 @@ class AnnotationSelection:
         elif cfg.default_color is None:
             cfg.default_color = next(self._default_colors)
 
-        cfg.default_label = label if label is not None else (cfg.default_label or name.split(".")[-1])
+        cfg.default_label = (
+            label if label is not None else (cfg.default_label or name.split(".")[-1])
+        )
 
     def add_feature(
         self,
@@ -172,7 +186,7 @@ class AnnotationSelection:
         - name: CAS type name to configure
         - feature: feature on the type (stored on the type config)
         - value: raw feature value to map
-        - color: optional color for the display label (assigned if given; otherwise, a default is picked)
+        - color: optional color for the display label (default: the next free color)
         - label: optional display label (defaults to str(value))
         """
         if not name:
@@ -217,7 +231,7 @@ class AnnotationSelection:
         """List configured type names (in insertion order)."""
         return list(self._type_configs.keys())
 
-    def iter_type_configs(self):
+    def iter_type_configs(self) -> ItemsView[str, TypeConfig]:
         """Iterate over (type_name, TypeConfig) pairs."""
         return self._type_configs.items()
 
@@ -242,73 +256,15 @@ class AnnotationSelection:
         return cfg.color_for_label(label)
 
     def _get_feature_value(self, fs: FeatureStructure, feature_name: str | None) -> Any:
-        """Safely get a feature value (raises VisualizerException on missing feature)."""
+        """Get a feature value; paths like 'a.b' follow references. Raises on missing features."""
         if feature_name is None:
             return None
-        try:
-            return fs.get(feature_name)
-        except KeyError as e:
-            raise VisualizerException(
-                f"Feature '{feature_name}' not found on type '{fs.type.name}'"
-            ) from e
-
-
-# ---------- Base visualizer ----------
-
-class Visualizer(AnnotationSelection, abc.ABC):
-    """
-    Base class of the visualizers that have not been converted to views yet.
-
-    Contract:
-    - visualize and render return a single string, always.
-    - Subclasses validate supported output_format values at runtime and raise VisualizerException otherwise.
-    """
-    def __init__(self, ts: str | Path | TypeSystem):
-        super().__init__()
-        self._ts = ensure_typesystem(ts)
-
-    @property
-    def ts(self) -> TypeSystem:
-        """The normalized TypeSystem used by this visualizer."""
-        return self._ts
-
-    @staticmethod
-    def _wrap_html_page(fragment: str, title: str = "Visualizer") -> str:
-        """
-        Wrap an HTML fragment into a full document with UTF‑8 meta.
-
-        Useful to avoid browser encoding issues for fragments rendered by spaCy's displaCy.
-        """
-        return (
-            "<!doctype html>\n"
-            "<html lang=\"en\">\n"
-            "<head>\n<meta charset=\"utf-8\">\n"
-            f"<title>{title}</title>\n</head>\n<body>\n"
-            f"{fragment}\n"
-            "</body>\n</html>"
-        )
-
-    @abc.abstractmethod
-    def visualize(
-        self,
-        cas: Cas,
-        *,
-        start: int = 0,
-        end: int = -1,
-        output_format: str = "html",
-    ) -> str:
-        """
-        Build and render a visualization.
-
-        Parameters:
-        - cas: CAS instance to visualize
-        - start, end: character range to consider (end = -1 means end of document)
-        - output_format: format identifier (subclasses validate supported values)
-
-        Returns:
-        - a single string (HTML, SVG, CSV, JSON, LaTeX depending on the visualizer and selected format)
-
-        Errors:
-        - VisualizerException on unsupported format or when strict mode requires content but none is found.
-        """
-        raise NotImplementedError
+        # fs.get() would return None for misspelled features
+        value = fs
+        for name in feature_name.split("."):
+            if value is None:
+                return None
+            if not hasattr(value, name):
+                raise VisualizerException(f"Feature '{name}' not found on type '{value.type.name}'")
+            value = getattr(value, name)
+        return value

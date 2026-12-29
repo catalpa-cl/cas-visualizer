@@ -1,27 +1,25 @@
 import tempfile
 import webbrowser
 from pathlib import Path
+
+from cas_visualizer import TableVisualizer
 from cas_visualizer.util import ensure_cas, ensure_typesystem
-from cas_visualizer.visualizer import TableVisualizer
 
-ts = ensure_typesystem(Path(__file__).parent.parent / 'data' / 'TypeSystem.xml')
+DATA = Path(__file__).parent.parent / "data"
+DKPRO = "de.tudarmstadt.ukp.dkpro.core.api"
 
-table_vis = TableVisualizer(ts)
-table_vis.add_type(name='de.tudarmstadt.ukp.dkpro.core.api.ner.type.NamedEntity', feature='value')
-table_vis.add_type(name='de.tudarmstadt.ukp.dkpro.core.api.anomaly.type.GrammarAnomaly', feature='description')
+cas = ensure_cas(DATA / "hagen.txt.xmi", ensure_typesystem(DATA / "TypeSystem.xml"))
 
-cas = ensure_cas(Path(__file__).parent.parent / 'data' / 'hagen.txt.xmi', ts)
+vis = TableVisualizer()
+vis.add_type(f"{DKPRO}.ner.type.NamedEntity", feature="value")
+vis.add_type(f"{DKPRO}.anomaly.type.GrammarAnomaly", feature="description")
+view = vis.build(cas)
 
-# Build DataFrame
-df = table_vis.build(cas)
-df = df.reset_index(drop=True)
+# Further analysis with pandas
+print(view.to_dataframe()["value"].value_counts())
 
-# Export to HTML via the visualizer (respects default_render_options) or via pandas
-html = table_vis.render(df, output_format='html')
-# alternatively: html = df.to_html(index=False, escape=True)
-
-# Render HTML in Browser
-with tempfile.NamedTemporaryFile('w', delete=False, suffix='.html', encoding='utf-8') as f:
-    f.write(html)
-    url = Path(f.name).as_uri()
-webbrowser.open(url)
+# Files; the options are passed on to pandas
+out = Path(tempfile.mkdtemp())
+view.save(out / "annotations.csv", sep=";")
+view.save(out / "annotations.tex")
+webbrowser.open(view.save(out / "annotations.html").as_uri())

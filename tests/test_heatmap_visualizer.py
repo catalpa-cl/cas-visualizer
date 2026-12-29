@@ -5,7 +5,6 @@ import pytest
 from cassis import Cas
 
 from cas_visualizer import HeatmapView, HeatmapVisualizer, VisualizerException
-from tests.fixtures import typesystem  # noqa: F401
 
 T_ENT = "de.tudarmstadt.ukp.dkpro.core.api.ner.type.NamedEntity"
 T_SENT = "de.tudarmstadt.ukp.dkpro.core.api.segmentation.type.Sentence"
@@ -16,7 +15,7 @@ VIEW = HeatmapView(((0, 1, 1, 0), (2,)))
 
 
 @pytest.fixture()
-def cas(typesystem):  # noqa: F811
+def cas(typesystem):
     """Sentences of two and three tokens; one entity covers the 2nd to 3rd, one the 3rd token."""
     cas = Cas(typesystem=typesystem)
     cas.sofa_string = "aa bb cc dd ee"
@@ -58,7 +57,7 @@ def test_build_flat_needs_no_sentences(cas):
 
 
 @pytest.mark.parametrize("row_mode", ["flat", "sentence"])
-def test_build_empty(typesystem, row_mode):  # noqa: F811
+def test_build_empty(typesystem, row_mode):
     empty = Cas(typesystem=typesystem)
     empty.sofa_string = ""
     with pytest.raises(VisualizerException):

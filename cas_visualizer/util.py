@@ -1,8 +1,10 @@
-from cassis.typesystem import TypeSystem
+import io
 from pathlib import Path
 from typing import IO, Union
-import io
+
 import cassis
+from cassis.typesystem import TypeSystem
+
 
 def ensure_typesystem(ts: Union[cassis.TypeSystem, str, Path, IO[bytes]]) -> cassis.TypeSystem:
     # Already a TypeSystem
@@ -40,7 +42,9 @@ def ensure_cas(
 
     # Raw bytes (not directly supported by cassis) -> wrap
     if isinstance(cas, (bytes, bytearray)):
-        return cassis.load_cas_from_xmi(io.BytesIO(cas), typesystem=ts, lenient=lenient, trusted=trusted)
+        return cassis.load_cas_from_xmi(
+            io.BytesIO(cas), typesystem=ts, lenient=lenient, trusted=trusted
+        )
 
     # XML string content (cassis treats str as XMI)
     if isinstance(cas, str):
@@ -59,22 +63,27 @@ def ensure_cas(
         f"Expected cassis.Cas, str (XMI), bytes, Path, or file-like."
     )
 
-def resolve_annotation(annotation_path: str, feature_separator='/') -> tuple[str, str]:
-    if feature_separator == '.':
+
+def resolve_annotation(annotation_path: str, feature_separator: str = "/") -> tuple[str, str]:
+    if feature_separator == ".":
         raise ValueError('Feature separator must not be "."')
 
     split = annotation_path.split(feature_separator)
 
     if len(split) > 2:
-        raise ValueError(f'Annotation Path is ill defined, as it contains multiple features, seperated by {feature_separator}')
+        raise ValueError(
+            "Annotation path is ill defined, as it contains multiple features, "
+            f"separated by {feature_separator}"
+        )
 
     # no feature in annotation path
     if len(split) == 1:
-        return split[0], ''
+        return split[0], ""
 
     type_path, feature_path = split
 
     return type_path, feature_path
+
 
 def suggest_type_name(ts: TypeSystem, query: str) -> str | None:
     """
@@ -111,7 +120,7 @@ def suggest_type_name(ts: TypeSystem, query: str) -> str | None:
         if tname == q:
             return (0, len(last), len(tname), tname)
 
-        # 1: last exact, case-sensitive 
+        # 1: last exact, case-sensitive
         if last == q:
             return (1, len(last), len(tname), tname)
 
@@ -125,8 +134,8 @@ def suggest_type_name(ts: TypeSystem, query: str) -> str | None:
 
         # 4: last contains(query) but NOT at start or end!
         if (
-            q_lower in last_lower 
-            and not last_lower.endswith(q_lower) 
+            q_lower in last_lower
+            and not last_lower.endswith(q_lower)
             and not last_lower.startswith(q_lower)
         ):
             return (4, len(last), len(tname), tname)
