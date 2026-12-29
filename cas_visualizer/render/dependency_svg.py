@@ -4,15 +4,12 @@ from dataclasses import dataclass
 from html import escape
 from typing import TYPE_CHECKING
 
-from cas_visualizer.render._text_width import text_width
+from cas_visualizer.render._text_width import DEFAULT_FONT, text_width
 from cas_visualizer.render.png import svg_to_png
 from cas_visualizer.view import wrap_html_page
 
 if TYPE_CHECKING:
     from cas_visualizer.dependency import DependencySentence, DependencyToken, DependencyView
-
-# The first three have the same metrics, the others are fallbacks for PNG export on servers
-DEFAULT_FONT = "Arial, Helvetica, Liberation Sans, DejaVu Sans, sans-serif"
 
 WORD_SIZE = 13
 SMALL_SIZE = 11  # tags and labels

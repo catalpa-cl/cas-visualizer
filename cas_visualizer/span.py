@@ -1,13 +1,14 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Iterable, cast
+from typing import Any, Iterable, cast
 
 from cassis import Cas
 
 from cas_visualizer._base import AnnotationSelection, VisualizerException, resolve_range
 from cas_visualizer.render.span_docx import render_span_docx
 from cas_visualizer.render.span_html import render_span_html
+from cas_visualizer.render.span_svg import render_span_png, render_span_svg
 from cas_visualizer.view import View
 
 
@@ -34,12 +35,34 @@ class SpanView(View):
         """Render as HTML, see `render_span_html`."""
         return cast(str, self.render("html", style=style, allow_overlap=allow_overlap, page=page))
 
+    def to_svg(
+        self, *, style: str = "underline", allow_overlap: bool = False, **options: Any
+    ) -> str:
+        """Render as SVG, see `render_span_svg`."""
+        return cast(str, self.render("svg", style=style, allow_overlap=allow_overlap, **options))
+
+    def to_png(
+        self,
+        *,
+        style: str = "underline",
+        allow_overlap: bool = False,
+        scale: float = 2,
+        **options: Any,
+    ) -> bytes:
+        """Render as PNG, see `render_span_png`."""
+        return cast(
+            bytes,
+            self.render("png", style=style, allow_overlap=allow_overlap, scale=scale, **options),
+        )
+
     def to_docx(self, *, style: str = "highlight", allow_overlap: bool = False) -> bytes:
         """Render as a Word document, see `render_span_docx`."""
         return cast(bytes, self.render("docx", style=style, allow_overlap=allow_overlap))
 
 
 SpanView.register("html", render_span_html)
+SpanView.register("svg", render_span_svg)
+SpanView.register("png", render_span_png)
 SpanView.register("docx", render_span_docx)
 
 

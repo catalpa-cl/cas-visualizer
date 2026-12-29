@@ -1,4 +1,6 @@
 import re
+import struct
+import xml.etree.ElementTree as ET
 from html import unescape
 from io import BytesIO
 
@@ -137,6 +139,100 @@ def test_html_page():
     assert not OVERLAPPING.to_html().startswith("<!doctype html>")
 
 
+# ---------- svg and png ----------
+
+
+def elements(svg, tag):
+    return list(ET.fromstring(svg).iter("{http://www.w3.org/2000/svg}" + tag))
+
+
+def lines_of(svg):
+    """Texts by line, without labels."""
+    lines = {}
+    for text in elements(svg, "text"):
+        if text.get("font-weight") is None:
+            lines.setdefault(float(text.get("y")), []).append(text.text)
+    return [lines[y] for y in sorted(lines)]
+
+
+def labels_of(svg):
+    return [t.text for t in elements(svg, "text") if t.get("font-weight") == "bold"]
+
+
+@pytest.mark.parametrize("style", ["underline", "highlight"])
+def test_svg_text_and_labels(style):
+    svg = OVERLAPPING.to_svg(style=style, allow_overlap=True)
+    assert "".join(lines_of(svg)[0]) == "Isawadog."
+    assert labels_of(svg) == ["P1", "P2"]
+
+
+def test_svg_highlight_overlap():
+    with pytest.raises(VisualizerException, match="overlap"):
+        OVERLAPPING.to_svg(style="highlight")
+
+
+@pytest.mark.parametrize("style", ["underline", "highlight"])
+def test_svg_wraps_at_words(style):
+    text = "one two three four five six seven eight nine ten"
+    view = SpanView(text, (Span(4, 33, "LABEL", "plum"),))
+    svg = view.to_svg(style=style, width=130)
+    lines = lines_of(svg)
+    assert len(lines) > 2
+    assert [word for line in lines for word in line] == text.split()
+    assert labels_of(svg) == ["LABEL"]  # only once, although the span has several lines
+    assert float(ET.fromstring(svg).get("width")) <= 130
+
+
+@pytest.mark.parametrize("style", ["underline", "highlight"])
+def test_svg_breaks_long_words(style):
+    svg = SpanView("x" * 100, (Span(0, 100, None, "plum"),)).to_svg(style=style, width=100)
+    lines = lines_of(svg)
+    assert len(lines) > 5
+    assert sum(len(line) for line in lines) == 100
+    assert float(ET.fromstring(svg).get("width")) <= 100
+
+
+def test_svg_whitespace():
+    svg = SpanView("a  b\n\n c \n", (Span(1, 7, "X"),)).to_svg()
+    assert lines_of(svg) == [["a", "b"], ["c"]]
+    x = {text.text: text.get("x") for text in elements(svg, "text")}
+    assert x["a"] == x["c"]
+
+
+def test_svg_label_of_span_starting_at_line_break():
+    svg = SpanView("a\nb", (Span(1, 3, "X", "plum"),)).to_svg()
+    assert labels_of(svg) == ["X"]
+
+
+def test_svg_equal_spans_get_two_rows():
+    svg = SpanView("abc", (Span(0, 3, "X", "plum"), Span(0, 3, "X", "plum"))).to_svg()
+    assert len({t.get("y") for t in elements(svg, "text") if t.text == "X"}) == 2
+
+
+def test_svg_escapes():
+    svg = SpanView("a <i> b", (Span(2, 5, "<b>", '"<'),)).to_svg(color='"><script>')
+    assert "<script>" not in svg
+    assert labels_of(svg) == ["<b>"]
+
+
+def test_svg_empty_text():
+    ET.fromstring(SpanView("", ()).to_svg())
+
+
+@pytest.mark.parametrize("options", [{"width": 10}, {"font_size": 0}])
+def test_svg_invalid_options(options):
+    with pytest.raises(VisualizerException):
+        OVERLAPPING.to_svg(**options)
+
+
+def test_png(tmp_path):
+    pytest.importorskip("resvg_py")
+    data = OVERLAPPING.save(tmp_path / "spans.png", scale=3).read_bytes()
+    svg = ET.fromstring(OVERLAPPING.to_svg())
+    size = [float(svg.get(name)) * 3 for name in ("width", "height")]
+    assert struct.unpack(">II", data[16:24]) == pytest.approx(size, abs=1)
+
+
 # ---------- docx ----------
 
 
@@ -163,15 +259,15 @@ def test_docx_highlight_overlap():
 # ---------- view ----------
 
 
-@pytest.mark.parametrize("fmt", ["html", "docx"])
+@pytest.mark.parametrize("fmt", ["html", "docx", "svg", "png"])
 def test_unknown_style(fmt):
     with pytest.raises(VisualizerException, match="style"):
         OVERLAPPING.render(fmt, style="bold")
 
 
 def test_unsupported_format():
-    with pytest.raises(VisualizerException, match="docx, html"):
-        OVERLAPPING.render("svg")
+    with pytest.raises(VisualizerException, match="docx, html, png, svg"):
+        OVERLAPPING.render("xlsx")
 
 
 def test_save(tmp_path):

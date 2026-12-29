@@ -2,7 +2,7 @@
 
 The `cas_visualizer` library provides multiple ways to visualize Common Analysis System (CAS) annotations from [dkpro-cassis](https://github.com/dkpro-cassis/dkpro-cassis) and [Udapi](https://udapi.github.io/). It supports rendering in various formats:
 
-- **Spans** - Labeled annotations in the text, as HTML (underlined or highlighted) or as Word document (DOCX)
+- **Spans** - Labeled annotations in the text, underlined or highlighted, as HTML, SVG, PNG or Word document (DOCX)
 - **Dependency trees** - HTML/SVG/PNG drawings, text trees and CoNLL-U
 - **Tables** - HTML/CSV/JSON/LaTeX tabular representation of annotations
 - **Heatmaps** - where in a document annotations occur, as HTML, SVG or PNG
@@ -33,9 +33,11 @@ view = vis.build(cas, start=0, end=500)
 # How to show it
 html = view.to_html()                    # str
 html = view.to_html(style='highlight')   # colored text instead of underlines
+svg = view.to_svg(width=600)             # wraps lines at this width
 docx = view.to_docx()                    # bytes
 view.save('spans.html')                  # format is taken from the extension
 view.save('spans.docx')
+view.save('spans.png', scale=3)          # needs the png extra, see below
 ```
 
 In a Jupyter notebook, a view displays itself.
@@ -121,7 +123,7 @@ dependency:
 pip install 'cas-visualizer[png]'
 ```
 
-Dependency trees use Arial or a similar font. On servers without any of them, install Liberation Sans
+Text is drawn in Arial or a similar font. On servers without any of them, install Liberation Sans
 (`fonts-liberation` on Debian and Ubuntu) or choose another font with `font='...'`.
 
 ---

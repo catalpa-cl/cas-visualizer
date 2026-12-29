@@ -25,17 +25,31 @@ _BOLD = (
 # fmt: on
 
 
+# The first three have the same metrics, the others are fallbacks for PNG export on servers
+DEFAULT_FONT = "Arial, Helvetica, Liberation Sans, DejaVu Sans, sans-serif"
+
+
 def text_width(text: str, size: float, *, bold: bool = False) -> float:
     """Approximate width of the text in Arial. Non-Latin characters are estimated generously."""
     table = _BOLD if bold else _REGULAR
     total = 0
-    for char in unicodedata.normalize("NFD", text):  # splits off accents
-        if " " <= char <= "~":
-            total += table[ord(char) - 32]
-        elif unicodedata.combining(char):
+    for char in unicodedata.normalize("NFC", text):
+        base = unicodedata.normalize("NFD", char)[0]  # without accents
+        if " " <= base <= "~":
+            total += table[ord(base) - 32]
+        elif unicodedata.combining(base):
             continue
         elif unicodedata.east_asian_width(char) in "WF":
             total += 1000
         else:
             total += 700
     return total * size / 1000
+
+
+def has_known_width(text: str) -> bool:
+    """Whether `text_width` is exact for Arial, apart from kerning."""
+    return all(
+        " " <= char <= "~"
+        for char in unicodedata.normalize("NFD", text)
+        if not unicodedata.combining(char)
+    )

@@ -10,7 +10,7 @@ Quick start:
     >>> view.save('spans.html')
 
 Main visualizers:
-    - SpanVisualizer: labeled spans in the text, as HTML or DOCX
+    - SpanVisualizer: labeled spans in the text, as HTML, SVG, PNG or DOCX
     - TableVisualizer: table of annotations, as HTML, CSV, JSON or LaTeX
     - DependencyVisualizer: dependency trees, as HTML, SVG, PNG, text or CoNLL-U
     - HeatmapVisualizer: heatmap of annotation density, as HTML, SVG or PNG

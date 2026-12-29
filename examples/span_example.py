@@ -21,3 +21,7 @@ out = Path(tempfile.mkdtemp())
 for style in ("underline", "highlight"):
     path = view.save(out / f"{style}.html", style=style)
     webbrowser.open(path.as_uri())
+
+# For papers and slides; needs the png extra
+image = view.save(out / "spans.png", width=600, scale=3)
+print(f"Saved {image}")
