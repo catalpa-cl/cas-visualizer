@@ -9,12 +9,12 @@ from cas_visualizer import TableRow, TableView, TableVisualizer, VisualizerExcep
 
 T_ENT = "de.tudarmstadt.ukp.dkpro.core.api.ner.type.NamedEntity"
 T_SENT = "de.tudarmstadt.ukp.dkpro.core.api.segmentation.type.Sentence"
-COLUMNS = ["text", "feature", "value", "begin", "end"]
+COLUMNS = ["text", "type", "feature", "value", "begin", "end"]
 
 VIEW = TableView(
     (
-        TableRow("saw", "value", "VERB", 2, 5),
-        TableRow("Tür", "value", "<b>A & B</b>", 8, 11),
+        TableRow("saw", T_ENT, "value", "VERB", 2, 5),
+        TableRow("Tür", T_ENT, "value", "<b>A & B</b>", 8, 11),
     )
 )
 
@@ -30,8 +30,8 @@ def entities(**options):
 
 def test_build(cas_single_sentence):
     assert entities().build(cas_single_sentence).rows == (
-        TableRow("saw", "value", "VERB", 2, 5),
-        TableRow("dog", "value", "ANIMAL", 8, 11),
+        TableRow("saw", T_ENT, "value", "VERB", 2, 5),
+        TableRow("dog", T_ENT, "value", "ANIMAL", 8, 11),
     )
 
 
@@ -55,6 +55,7 @@ def test_build_range(cas_single_sentence):
 def test_build_order(cas_single_sentence, sort, expected):
     rows = TableVisualizer([T_ENT, T_SENT], sort=sort).build(cas_single_sentence).rows
     assert [r.begin for r in rows] == expected
+    assert {r.begin: r.type for r in rows} == {0: T_SENT, 2: T_ENT, 8: T_ENT}
 
 
 def test_build_empty(typesystem):
@@ -109,15 +110,15 @@ def test_csv():
     rows = list(csv.reader(StringIO(VIEW.to_csv())))
     assert rows == [
         COLUMNS,
-        ["saw", "value", "VERB", "2", "5"],
-        ["Tür", "value", "<b>A & B</b>", "8", "11"],
+        ["saw", T_ENT, "value", "VERB", "2", "5"],
+        ["Tür", T_ENT, "value", "<b>A & B</b>", "8", "11"],
     ]
-    assert VIEW.to_csv(sep="\t").startswith("text\tfeature")
+    assert VIEW.to_csv(sep="\t").startswith("text\ttype\tfeature")
 
 
 def test_json():
     data = json.loads(VIEW.to_json())
-    assert data[0] == {"text": "saw", "feature": "value", "value": "VERB", "begin": 2, "end": 5}
+    assert data[0] == dict(zip(COLUMNS, ["saw", T_ENT, "value", "VERB", 2, 5]))
     assert set(json.loads(VIEW.to_json(orient="split"))) == {"index", "columns", "data"}
 
 

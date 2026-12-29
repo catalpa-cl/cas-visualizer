@@ -20,9 +20,10 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True)
 class TableRow:
-    """An annotation; `begin` and `end` are document offsets."""
+    """An annotation; `type` is its full type name, `begin` and `end` are document offsets."""
 
     text: str
+    type: str
     feature: str | None
     value: Any
     begin: int
@@ -93,7 +94,14 @@ class TableVisualizer(AnnotationSelection):
                     continue
                 value = self._get_feature_value(fs, config.feature)
                 rows.append(
-                    TableRow(fs.get_covered_text(), config.feature, value, fs.begin, fs.end)
+                    TableRow(
+                        text=fs.get_covered_text(),
+                        type=fs.type.name,  # may be a subtype of the configured type
+                        feature=config.feature,
+                        value=value,
+                        begin=fs.begin,
+                        end=fs.end,
+                    )
                 )
 
         if self._strict and not rows:
