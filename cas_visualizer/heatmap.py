@@ -56,7 +56,7 @@ class HeatmapVisualizer(AnnotationSelection):
     - row_mode: 'sentence' (one row per sentence) or 'flat' (a new row after `max_cols` tokens)
     - max_cols: tokens per row, only used by row_mode 'flat'
     - sentence_type: only used by row_mode 'sentence'
-    - strict: raise if there is nothing to show
+    - strict: raise if there is nothing to show, instead of returning a view without annotations
     """
 
     def __init__(
@@ -67,7 +67,7 @@ class HeatmapVisualizer(AnnotationSelection):
         max_cols: int = 40,
         sentence_type: str = f"{DKPRO}.segmentation.type.Sentence",
         token_type: str = f"{DKPRO}.segmentation.type.Token",
-        strict: bool = True,
+        strict: bool = False,
     ):
         super().__init__()
         if row_mode not in ("sentence", "flat"):

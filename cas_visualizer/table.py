@@ -105,7 +105,7 @@ class TableVisualizer(AnnotationSelection):
         after the types; use the `label` of add_type for a different name.
     - sort: order annotations by position; otherwise, the types are listed one after the other
     - sentence_type, token_type: only used by level 'token'; sentences are optional
-    - strict: raise if there is nothing to show
+    - strict: raise if there is nothing to show, instead of returning a view without annotations
     """
 
     def __init__(
@@ -116,7 +116,7 @@ class TableVisualizer(AnnotationSelection):
         sort: bool = True,
         sentence_type: str = f"{DKPRO}.segmentation.type.Sentence",
         token_type: str = f"{DKPRO}.segmentation.type.Token",
-        strict: bool = True,
+        strict: bool = False,
     ):
         super().__init__()
         if level not in ("annotation", "token"):

@@ -37,6 +37,9 @@ HIGHLIGHT_COLORS = {
     "lightblue": "TURQUOISE",
 }
 
+# Black text cannot be read on these
+DARK_HIGHLIGHTS = {"BLACK", "BLUE", "DARK_RED", "GREEN", "VIOLET"}
+
 RGB_COLORS = {
     "lightgreen": "90EE90",
     "orangered": "FF4500",
@@ -95,7 +98,10 @@ def render_span_docx(
             continue
         color = (segment.active[-1].color or "").lower()
         if style == "highlight":
-            run.font.highlight_color = WD_COLOR_INDEX[HIGHLIGHT_COLORS.get(color, "YELLOW")]
+            highlight = HIGHLIGHT_COLORS.get(color, "YELLOW")
+            run.font.highlight_color = WD_COLOR_INDEX[highlight]
+            if highlight in DARK_HIGHLIGHTS:
+                run.font.color.rgb = RGBColor(255, 255, 255)
         else:
             run.font.underline = True
             if color in RGB_COLORS:

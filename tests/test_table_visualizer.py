@@ -69,8 +69,8 @@ def test_build_empty(typesystem):
     cas = Cas(typesystem=typesystem)
     cas.sofa_string = "nothing"
     with pytest.raises(VisualizerException, match="No annotations"):
-        entities().build(cas)
-    view = entities(strict=False).build(cas)
+        entities(strict=True).build(cas)
+    view = entities().build(cas)
     assert view.rows == ()
     for fmt in ("csv", "html", "json", "latex", "svg"):
         view.render(fmt)
@@ -166,12 +166,12 @@ def test_tokens_errors(typesystem, cas_single_sentence):
     with pytest.raises(VisualizerException, match="missing"):
         token_table(token_type="missing").build(cas_single_sentence)
     with pytest.raises(VisualizerException, match="No annotations"):
-        TableVisualizer(level="token").build(cas_single_sentence)
+        TableVisualizer(level="token", strict=True).build(cas_single_sentence)
     cas = Cas(typesystem=typesystem)
     cas.sofa_string = "x"
     with pytest.raises(VisualizerException, match="No tokens"):
-        token_table().build(cas)
-    view = token_table(strict=False).build(cas)
+        token_table(strict=True).build(cas)
+    view = token_table().build(cas)
     for horizontal in (True, False):
         view.to_html(horizontal=horizontal)
         ET.fromstring(view.to_svg(horizontal=horizontal))

@@ -106,10 +106,10 @@ class RelationVisualizer(AnnotationSelection):
 
     Parameters:
     - types: names of annotation types to show
-    - strict: raise if there are no relations
+    - strict: raise if there are no relations, instead of returning a view without them
     """
 
-    def __init__(self, types: Iterable[str] = (), *, strict: bool = True):
+    def __init__(self, types: Iterable[str] = (), *, strict: bool = False):
         super().__init__()
         self._strict = strict
         self._relations: dict[str, _RelationConfig] = {}

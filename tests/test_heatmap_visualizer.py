@@ -61,20 +61,20 @@ def test_build_empty(typesystem, row_mode):
     empty = Cas(typesystem=typesystem)
     empty.sofa_string = ""
     with pytest.raises(VisualizerException):
-        HeatmapVisualizer([T_ENT], row_mode=row_mode).build(empty)
-    view = HeatmapVisualizer([T_ENT], row_mode=row_mode, strict=False).build(empty)
+        HeatmapVisualizer([T_ENT], row_mode=row_mode, strict=True).build(empty)
+    view = HeatmapVisualizer([T_ENT], row_mode=row_mode).build(empty)
     assert view.rows == ()
     ET.fromstring(view.to_svg())
 
 
 def test_build_no_annotations(cas):
     with pytest.raises(VisualizerException, match="No annotations"):
-        HeatmapVisualizer([T_ENT], row_mode="flat").build(cas, start=9)
+        HeatmapVisualizer([T_ENT], row_mode="flat", strict=True).build(cas, start=9)
 
 
 def test_build_no_types(cas):
     with pytest.raises(VisualizerException, match="No annotation types"):
-        HeatmapVisualizer(strict=False).build(cas)
+        HeatmapVisualizer().build(cas)
 
 
 @pytest.mark.parametrize("options", [{"row_mode": "x"}, {"max_cols": 0}])
@@ -153,5 +153,4 @@ def test_png(tmp_path):
 
 def test_png_of_empty_view():
     pytest.importorskip("resvg_py")
-    with pytest.raises(VisualizerException, match="Cannot convert"):
-        HeatmapView(()).to_png()
+    assert HeatmapView(()).to_png().startswith(b"\x89PNG")

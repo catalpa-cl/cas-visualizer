@@ -58,6 +58,11 @@ view.save('spans.png', scale=3)          # needs the png extra, see below
 
 In a Jupyter notebook, a view displays itself.
 
+If a document has no matching annotations, you get the plain text. With
+`SpanVisualizer([NE], strict=True)`, `build()` raises a `VisualizerException` instead. This also applies
+to relations, tables (empty) and heatmaps (no colored cells). Dependency and constituency trees are
+strict by default, pass `strict=False` to change that.
+
 Overlapping annotations are stacked with `style='underline'`. With `style='highlight'`, which is
 the default for DOCX, they raise an error unless you pass `allow_overlap=True`.
 
