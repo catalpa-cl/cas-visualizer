@@ -12,8 +12,7 @@ Quick start:
 Main visualizers:
     - SpanVisualizer: labeled spans in the text, as HTML or DOCX
     - TableVisualizer: CSV/HTML table of annotations
-    - UdapiDependencyVisualizer: UDPipe/UDAPI dependency tree format
-    - SpacyDependencyVisualizer: spaCy dependency tree HTML visualization
+    - DependencyVisualizer: dependency trees, as HTML, SVG, text or CoNLL-U
     - HeatmapVisualizer: HTML heatmap of annotation density
 """
 
@@ -21,10 +20,10 @@ from cas_visualizer._base import Visualizer, VisualizerException, TypeConfig
 from cas_visualizer.span import Span, SpanView, SpanVisualizer
 from cas_visualizer.table import TableVisualizer
 from cas_visualizer.dependency import (
-    UdapiDependencyVisualizer,
-    SpacyDependencyVisualizer,
-    DependencyVisualizerConfig,
-    UdapiTreeConfig,
+    DependencySentence,
+    DependencyToken,
+    DependencyView,
+    DependencyVisualizer,
 )
 from cas_visualizer.heatmap import HeatmapVisualizer
 from cas_visualizer.view import View
@@ -40,9 +39,9 @@ __all__ = [
     "SpanVisualizer",
     "View",
     "TableVisualizer",
-    "UdapiDependencyVisualizer",
-    "SpacyDependencyVisualizer",
-    "DependencyVisualizerConfig",
-    "UdapiTreeConfig",
+    "DependencySentence",
+    "DependencyToken",
+    "DependencyView",
+    "DependencyVisualizer",
     "HeatmapVisualizer",
 ]

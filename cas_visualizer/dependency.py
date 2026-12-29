@@ -1,571 +1,267 @@
 from __future__ import annotations
 
-import re
-import sys
-from dataclasses import dataclass, field
-from io import StringIO
-from pathlib import Path
-from typing import Any, Dict
+from dataclasses import dataclass
+from typing import Any, cast
 
-import pandas as pd
-from cassis import Cas, TypeSystem
+from cassis import Cas
 from cassis.typesystem import FeatureStructure
-from udapi.core.document import Document
-from udapi.core.node import Node
-from udapi.block.write.textmodetrees import TextModeTrees
-from spacy.displacy import DependencyRenderer
 
-from cas_visualizer._base import Visualizer, VisualizerException
+from cas_visualizer._base import VisualizerException
+from cas_visualizer.render.dependency_conllu import render_dependency_conllu
+from cas_visualizer.render.dependency_displacy import (
+    render_dependency_html,
+    render_dependency_svg,
+)
+from cas_visualizer.render.dependency_text import render_dependency_text
+from cas_visualizer.view import View
 
-@dataclass
-class DependencyFeatureConfig:
-    """Configuration for extracting POS and dependency information from CAS annotations.
-    
-    This class specifies the feature names used to extract linguistic information
-    from the CAS type system. Defaults are tailored for DKPro-compatible type systems.
-    
-    Attributes:
-        pos_value: Feature name for part-of-speech tags (e.g., "PosValue" on POS annotations)
-        dep_governor: Feature name referencing the governor node in dependency relations
-        dep_dependent: Feature name referencing the dependent node in dependency relations
-        dep_label: Feature name for the dependency relation label type (e.g., "DependencyType")
+DKPRO = "de.tudarmstadt.ukp.dkpro.core.api"
+
+Offsets = tuple[int, int]
+
+
+@dataclass(frozen=True)
+class DependencyToken:
     """
-    pos_value: str = "PosValue"
-    dep_governor: str = "Governor"
-    dep_dependent: str = "Dependent"
-    dep_label: str = "DependencyType"
+    A token and its relation to its head.
 
-@dataclass
-class DependencyVisualizerConfig:
-    """Configuration for dependency tree visualizers.
-    
-    Specifies which CAS types and features to use when constructing dependency
-    tree visualizations. Supports per-type feature overrides.
-    
-    Attributes:
-        dep_type: Fully qualified CAS type name for dependency relation annotations
-        pos_type: Fully qualified CAS type name for POS tags
-        span_type: Fully qualified CAS type name for sentence/span boundaries
-        feature_config: Feature name mappings (defaults to DKPro conventions)
-        feature_map: Optional per-type feature overrides
-                    Format: {type_name: {feature_name: override_name}}
+    `head` follows CoNLL-U: the 1-based position of the head within the sentence, 0 for the root,
+    None if the token has no dependency annotation. `begin` and `end` are document offsets.
     """
-    dep_type: str
-    pos_type: str
-    span_type: str
-    feature_config: DependencyFeatureConfig = field(default_factory=DependencyFeatureConfig)  
-    feature_map: dict[str, dict[str, str]] | None = None
+
+    text: str
+    begin: int
+    end: int
+    head: int | None = None
+    label: str | None = None
+    lemma: str | None = None
+    upos: str | None = None
+    pos: str | None = None
+    morph: str | None = None
 
 
-@dataclass
-class UdapiTreeConfig:
-    """Configuration for UDAPI tree visualization.
-    
-    Attributes:
-        attributes: Comma-separated list of node attributes to display (e.g., "ord,form,lemma,upos,deprel")
-        layout: Layout style for TextModeTrees ("align", "compact", etc.)
-        indent: Indentation level (number of spaces)
-        mark: Regex pattern for highlighting specific nodes
-        colorize: Dict mapping attribute names to colorization config.
-                 Format: {attr_name: {value_to_match: [color1, color2, ...]}}
-                 Example: {"misc": {"Yes": ["ADV", "SEP", "SVO"]}, "upos": {"VERB": ["red", "bold"]}}
+@dataclass(frozen=True)
+class DependencySentence:
+    text: str
+    tokens: tuple[DependencyToken, ...]
+
+
+@dataclass(frozen=True)
+class DependencyView(View):
+    """Dependency trees, one per sentence."""
+
+    sentences: tuple[DependencySentence, ...]
+
+    def to_html(self, *, options: dict[str, Any] | None = None, page: bool = False) -> str:
+        """Render as HTML, see `render_dependency_html`."""
+        return cast(str, self.render("html", options=options, page=page))
+
+    def to_svg(self, *, options: dict[str, Any] | None = None) -> str:
+        """Render as a single SVG, see `render_dependency_svg`."""
+        return cast(str, self.render("svg", options=options))
+
+    def to_text(
+        self,
+        *,
+        attributes: str | None = None,
+        layout: str = "align",
+        indent: int = 2,
+        color: bool = False,
+    ) -> str:
+        """Render as plain text trees, see `render_dependency_text`."""
+        return cast(
+            str,
+            self.render("txt", attributes=attributes, layout=layout, indent=indent, color=color),
+        )
+
+    def to_conllu(self) -> str:
+        """Render in CoNLL-U format, see `render_dependency_conllu`."""
+        return cast(str, self.render("conllu"))
+
+
+DependencyView.register("html", render_dependency_html)
+DependencyView.register("svg", render_dependency_svg)
+DependencyView.register("txt", render_dependency_text)
+DependencyView.register("conllu", render_dependency_conllu)
+
+
+class DependencyVisualizer:
     """
-    attributes: str = "ord,form,lemma,upos,deprel"
-    layout: str = "align"
-    indent: int = 2
-    mark: str | None = None
-    colorize: dict[str, dict[str, list[str]]] = field(default_factory=dict)
+    Shows the dependency tree of each sentence. The defaults fit DKPro Core.
 
-class UdapiDependencyVisualizer(Visualizer):
-    """Dependency visualization using UDAPI format with TextModeTrees rendering.
-    
-    This class converts CAS annotations to UDAPI trees and renders them as
-    formatted text representations, useful for linguistic analysis and debugging.
+    Parameters:
+    - dep_type: dependency annotations; their governor and dependent are matched to tokens
+    - sentence_type, token_type: units of the trees, required
+    - lemma_type, pos_type, morph_type: optional information, matched to tokens by offsets. Pass
+      None to leave it out. Defaults that are missing in the type system are ignored.
+    - upos_type: annotations with universal POS tags. If None, the `coarseValue` of the POS
+      annotation is used.
+    - governor_feature, dependent_feature, label_feature: features of dep_type
+    - pos_feature: feature of pos_type and upos_type
+    - strict: raise if there is nothing to show or if a sentence is not a tree
     """
+
     def __init__(
         self,
-        ts: TypeSystem | Path | str,
-        config: DependencyVisualizerConfig,
+        dep_type: str = f"{DKPRO}.syntax.type.dependency.Dependency",
         *,
-        tree_config: UdapiTreeConfig | None = None,
+        sentence_type: str = f"{DKPRO}.segmentation.type.Sentence",
+        token_type: str = f"{DKPRO}.segmentation.type.Token",
+        lemma_type: str | None = f"{DKPRO}.segmentation.type.Lemma",
+        pos_type: str | None = f"{DKPRO}.lexmorph.type.pos.POS",
+        upos_type: str | None = None,
+        morph_type: str | None = f"{DKPRO}.lexmorph.type.morph.MorphologicalFeatures",
+        governor_feature: str = "Governor",
+        dependent_feature: str = "Dependent",
+        label_feature: str = "DependencyType",
+        pos_feature: str = "PosValue",
         strict: bool = True,
     ):
-        super().__init__(ts)
-        self._dep_type = config.dep_type
-        self._pos_type = config.pos_type
-        self._span_type = config.span_type
+        self._dep_type = dep_type
+        self._sentence_type = sentence_type
+        self._token_type = token_type
+        self._lemma_type = lemma_type
+        self._pos_type = pos_type
+        self._upos_type = upos_type
+        self._morph_type = morph_type
+        self._governor_feature = governor_feature
+        self._dependent_feature = dependent_feature
+        self._label_feature = label_feature
+        self._pos_feature = pos_feature
         self._strict = strict
 
-        self._feature_config = config.feature_config
-        self._feature_map = config.feature_map or {}
-        
-        self._tree_config = tree_config or UdapiTreeConfig()
-
-    def build(self, cas: Cas, *, start: int = 0, end: int = -1) -> list[Node]:
-        """
-        Build UDAPI trees for all sentence spans within [start, end].
-
-        Returns:
-        - list of UDAPI Node tree roots, one per sentence
-
-        Errors:
-        - VisualizerException if no sentence spans found or (in strict mode) on other errors.
-        """
+    def build(self, cas: Cas, *, start: int = 0, end: int = -1) -> DependencyView:
+        """Collect the trees of all sentences that lie fully inside [start, end)."""
+        text = cas.sofa_string or ""
         if end == -1:
-            end = len(cas.sofa_string)
-        if end >= 0 and start > end:
-            raise VisualizerException(f"Given span range [start={start}, end={end}] is not valid.")
-
-        trees: list[Node] = []
-        for sent in cas.select(self._span_type):
-            sent_begin: int = getattr(sent, 'begin', 0)
-            sent_end: int = getattr(sent, 'end', len(cas.sofa_string))
-            if sent_begin >= start and sent_end <= end:
-                tree = self.build_tree(cas, sent)
-                trees.append(tree)
-
-        if not trees:
-            raise VisualizerException(f"No spans found for type {self._span_type} in range [{start}, {end}].")
-
-        return trees
-
-    def render(self, trees: list[Node], *, output_format: str = "text") -> str:
-        """
-        Render UDAPI trees as formatted text using TextModeTrees.
-
-        Parameters:
-        - trees: list of UDAPI Node tree roots
-        - output_format: output format ("text" is the only supported format for UDAPI trees)
-
-        Returns:
-        - formatted text representation of the trees
-
-        Errors:
-        - VisualizerException if unsupported format is requested
-        """
-        fmt = output_format.lower()
-        if fmt != "text":
-            raise VisualizerException(f"Output format '{fmt}' is not supported for UDAPI. Only 'text' is available.")
-        
-        # Create TextModeTrees writer with configured options
-        writer = TextModeTrees(
-            attributes=self._tree_config.attributes,
-            layout=self._tree_config.layout,
-            indent=self._tree_config.indent,
-            mark=self._tree_config.mark,
-        )
-        
-        # Apply colorization settings if configured
-        for attr_name, color_config in self._tree_config.colorize.items():
-            for value_to_match, colors in color_config.items():
-                writer.colorize_attr(attr_name, value_to_match, colors)
-        
-        # Capture output from TextModeTrees to string
-        output_lines = []
-        for i, tree in enumerate(trees):
-            if i > 0:
-                output_lines.append("")  # Blank line between trees
-            
-            # Redirect stdout to capture tree output
-            old_stdout = sys.stdout
-            sys.stdout = buffer = StringIO()
-            try:
-                writer.process_tree(tree)
-                output_lines.append(buffer.getvalue().rstrip())
-            finally:
-                sys.stdout = old_stdout
-        
-        return "\n".join(output_lines)
-
-    def visualize(
-        self,
-        cas: Cas,
-        *,
-        start: int = 0,
-        end: int = -1,
-        output_format: str = "text",
-    ) -> str:
-        """Convenience: build + render (returns formatted tree visualization)."""
-        trees = self.build(cas, start=start, end=end)
-        return self.render(trees, output_format=output_format)
-
-    def build_tree(self, cas: Cas, sent: FeatureStructure) -> Node:
-        """
-        Build a single UDAPI dependency tree from a CAS sentence annotation.
-
-        Converts the CAS representation to CoNLL-U format via _cas_to_str(),
-        then parses it into a UDAPI Document with one bundle (tree).
-
-        Parameters:
-        - cas: the CAS document containing dependency annotations
-        - sent: a FeatureStructure representing the sentence span
-
-        Returns:
-        - UDAPI Node tree root for the sentence
-
-        Raises:
-        - ValueError: if the CoNLL-U representation produces multiple bundles
-        """
-        udapi_doc = Document()
-        udapi_doc.from_conllu_string(self._cas_to_str(cas, sent))
-        if len(udapi_doc.bundles) > 1:
-            raise ValueError("Multiple bundles per sentence are not supported.")
-
-        return udapi_doc.bundles[0].get_tree()
-
-    def build_trees(self, cas: Cas) -> list[Node]:
-        """
-        Build UDAPI dependency trees for all sentences in a CAS document.
-
-        Iterates over all Sentence annotations and calls build_tree() for each.
-
-        Parameters:
-        - cas: the CAS document containing sentence and dependency annotations
-
-        Returns:
-        - list of UDAPI Node trees, one per sentence
-        """
-        forest = []
-        for sent in cas.select("de.tudarmstadt.ukp.dkpro.core.api.segmentation.type.Sentence"):
-            forest.append(self.build_tree(cas, sent))
-        return forest
-
-    def _cas_to_str(self, cas, sentence):
-        """
-        Convert a CAS sentence to CoNLL-U format string.
-
-        Extracts tokens, lemmas, POS tags, morphology, and dependency relations
-        from the CAS annotations and formats them as a CoNLL-U string.
-
-        Parameters:
-        - cas: the CAS document
-        - sentence: FeatureStructure representing the sentence span
-
-        Returns:
-        - CoNLL-U formatted string for the sentence
-
-        Note:
-        - Uses type names from DependencyVisualizerConfig (T_TOKEN, T_POS, etc.)
-        - Filters empty tokens (whitespace-only annotations)
-        - Handles missing morphology by substituting underscore
-        """
-        id_list = []
-        form_list = []
-        lemma_list = []
-        udpos_list = []
-        pos_list = []
-        morph_list = []
-        head_list = []
-        rel_list = []
-        enhanced_deps_list = []
-        misc_list = []
-
-        deps_list = cas.select(self._dep_type)
-
-        # NB: we need to filter out empty tokens that have no annotations
-        # Assuming token type follows DKPro convention
-        token_type = "de.tudarmstadt.ukp.dkpro.core.api.segmentation.type.Token"
-        unfiltered_token_list = cas.select_covered(token_type, sentence)
-        token_list = [
-            x
-            for x in unfiltered_token_list
-            if not re.match(r"^\s*$", x.get_covered_text())
-        ]
-
-        form_list = [x.get_covered_text() for x in token_list]
-
-        orig_id_list = [x.xmiID for x in token_list]
-        id_list = list(range(1, len(token_list) + 1))
-
-        id_map = dict(zip(orig_id_list, id_list))
-        
-        # Assuming lemma type follows DKPro convention
-        lemma_type = "de.tudarmstadt.ukp.dkpro.core.api.segmentation.type.Lemma"
-        lemma_list = [
-            x.value for x in cas.select_covered(lemma_type, sentence)
-        ]
-        pos_list = [getattr(x, 'PosValue', '_') for x in cas.select_covered(self._pos_type, sentence)]
-        
-        # Assuming morph type follows DKPro convention
-        morph_type = "de.tudarmstadt.ukp.dkpro.core.api.lexmorph.type.morph.MorphologicalFeatures"
-        morph_list = [getattr(x, 'morphTag', '_') for x in cas.select_covered(morph_type, sentence)]
-        if len(morph_list) == 0:
-            morph_list = ["_"] * len(token_list)
-
-        # SpaCy displacy renderer uses hard-coded POS tag "FM" (foreign material)
-        # for all tokens as a default placeholder
-        udpos_list = ["FM"] * len(token_list)
-
-        enhanced_deps_list = ["_"] * len(token_list)
-        #misc_list = ["_"] * len(token_list)
-        for token in token_list:
-            token_id = token.xmiID
-            misc_list.append(f"t_start={token.begin}|t_end={token.end}")
-            dep_matches = []
-            for dep in deps_list:
-                if (
-                    dep.Governor.xmiID not in id_map
-                    and dep.Dependent.xmiID not in id_map
-                ):
-                    pass#sys.stderr.write("oops! both goveror and dep not in id map "+str(dep.Governor.xmiID)+"_"+str(dep.Dependent.xmiID)+"\n")
-                else:
-                    if dep.Dependent.xmiID == token_id:
-                        dep_matches.append(dep)
-                        # root node (in Merlin) has its own id as head!
-                        if dep.Governor.xmiID == token_id:
-                            head_list.append(0)
-                            rel_list.append("root")
-                        else:
-                            head_list.append(id_map[dep.Governor.xmiID])
-                            rel_list.append(dep.DependencyType)
-                    else:
-                        pass
-            if len(dep_matches) == 0:
-                raise RuntimeError(
-                    "No dependency matches for token %s !\n" % token.get_covered_text()
-                )
-
-        assert len(udpos_list) == len(token_list)
-        assert len(head_list) == len(token_list)
-        assert len(head_list) == len(rel_list)
-        
-        colnames = [
-            "id",
-            "token",
-            "lemma",
-            "udpos",
-            "pos",
-            "morph",
-            "head",
-            "rel",
-            "enhanced_deps",
-            "misc",
-        ]
-
-        lists = [
-            id_list,
-            form_list,
-            lemma_list,
-            udpos_list,
-            pos_list,
-            morph_list,
-            head_list,
-            rel_list,
-            enhanced_deps_list,
-            misc_list
-        ]
-        
-        df = pd.DataFrame(lists, colnames).T
-
-        sent_id_line = "# sent_id = 1"
-        s_text_line = "# text = " + re.sub("\n", " ", sentence.get_covered_text())
-        df_str = df.to_csv(index=False, header=False, sep="\t")
-        conllu_string = sent_id_line + "\n" + s_text_line + "\n" + df_str
-        conllu_string = re.sub("\n{2,}", "\n", conllu_string).strip()
-        return conllu_string
-
-class SpacyDependencyVisualizer(Visualizer):
-    """
-    Dependency visualization inside sentence spans using spaCy’s displaCy.
-
-    Contract:
-    - build: produce a list of per-sentence specs [{'words': [...], 'arcs': [...]}]
-    - render: 'html' → one HTML string (multiple sentences supported),
-              'svg'  → one SVG string (requires exactly one sentence/spec)
-    - visualize: build + render (returns str)
-
-    Strict mode:
-    - If strict=True and there are no sentences or no tokens/arcs, build() raises VisualizerException.
-    """
-    def __init__(
-        self,
-        ts: TypeSystem | Path | str,
-        config: DependencyVisualizerConfig,
-        *,
-        minify: bool = False,
-        options: Dict[str, Any] | None = None,
-        page: bool = False,
-        strict: bool = True,
-    ):
-        super().__init__(ts)
-        self._dep_type = config.dep_type
-        self._pos_type = config.pos_type
-        self._span_type = config.span_type
-        self._minify = minify
-        self._options = options or {}
-        self._page = page
-        self._strict = strict
-
-        self._feature_config = config.feature_config
-        self._feature_map = config.feature_map or {}
-
-        # Resolve feature names against the TypeSystem for robust access to attributes
-        self._pos_value_feature = self._resolve_feature_name(
-            self._pos_type,
-            self._feature_map.get(self._pos_type, {}).get("value", self._feature_config.pos_value),
-            candidates=["PosValue", "pos", "value", "coarseValue", "PosTag", "Tag"]
-        )
-        self._dep_governor_feature = self._resolve_feature_name(
-            self._dep_type,
-            self._feature_map.get(self._dep_type, {}).get("governor", self._feature_config.dep_governor),
-            candidates=["Governor", "Head", "gov", "head"]
-        )
-        self._dep_dependent_feature = self._resolve_feature_name(
-            self._dep_type,
-            self._feature_map.get(self._dep_type, {}).get("dependent", self._feature_config.dep_dependent),
-            candidates=["Dependent", "Child", "dep", "child"]
-        )
-        self._dep_label_feature = self._resolve_feature_name(
-            self._dep_type,
-            self._feature_map.get(self._dep_type, {}).get("label", self._feature_config.dep_label),
-            candidates=["DependencyType", "Relation", "RelType", "label", "type", "dependency"]
-        )
-
-    def _resolve_feature_name(self, type_name: str, preferred: str, candidates: list[str]) -> str:
-        # Validate feature existence on the given type; pick the first available name
-        t = self.ts.get_type(type_name)
-        fnames = {f.name for f in t.features}
-        if preferred in fnames:
-            return preferred
-        for cand in candidates:
-            if cand in fnames:
-                return cand
-        if self._strict:
+            end = len(text)
+        if not 0 <= start <= end <= len(text):
             raise VisualizerException(
-                f"Feature resolution failed for type '{type_name}'. "
-                f"Tried preferred='{preferred}' and candidates={candidates}."
-            )
-        # Non-strict: return preferred; getattr(...) will then yield None during extraction
-        return preferred
-
-    def build(self, cas: Cas, *, start: int = 0, end: int = -1) -> list[dict[str, Any]]:
-        """
-        Build displaCy specs for all sentence spans within [start, end].
-
-        Returns:
-        - list of dicts, one per sentence: {'words': [...], 'arcs': [...]}
-
-        Errors:
-        - VisualizerException if no sentence spans found or (in strict mode) no tokens/arcs.
-        """
-        if end == -1:
-            end = len(cas.sofa_string)
-        if end >= 0 and start > end:
-            raise VisualizerException(f"Given span range [start={start}, end={end}] is not valid.")
-
-        parsed: list[dict[str, Any]] = []
-        for sent in cas.select(self._span_type):
-            sent_begin: int = getattr(sent, 'begin', 0)
-            sent_end: int = getattr(sent, 'end', len(cas.sofa_string))
-            if sent_begin >= start and sent_end <= end:
-                struct = self._dep_to_dict(cas=cas, covered=sent)
-                parsed.append({"words": struct["words"], "arcs": struct["arcs"]})
-
-        if not parsed:
-            raise VisualizerException(f"No spans found for type {self._span_type} in range [{start}, {end}].")
-
-        total_words = sum(len(p.get("words", [])) for p in parsed)
-        total_arcs = sum(len(p.get("arcs", [])) for p in parsed)
-        if self._strict and (total_words == 0 or total_arcs == 0):
-            raise VisualizerException(
-                f"DependencyVisualizer: nothing to render (words={total_words}, arcs={total_arcs}) "
-                f"in range [{start}, {end}]."
+                f"Invalid range [{start}, {end}] for document length {len(text)}."
             )
 
-        return parsed
+        relations = self._relations(cas)
+        lemmas = self._values(cas, self._lemma_type, "value")
+        pos = self._values(cas, self._pos_type, self._pos_feature)
+        if self._upos_type is not None:
+            upos = self._values(cas, self._upos_type, self._pos_feature)
+        else:
+            upos = self._values(cas, self._pos_type, "coarseValue", required=False)
+        morph = self._values(cas, self._morph_type, "value")
 
-    def render(
-        self,
-        spec: list[dict[str, Any]],
-        *,
-        output_format: str = "html",
-    ) -> str:
-        """
-        Render the displaCy spec.
-
-        Supported formats:
-        - 'html': returns an HTML fragment combining all sentence specs; wrap to full page if page=True.
-        - 'svg': returns a single SVG string; exactly one spec required.
-
-        Errors:
-        - VisualizerException on unsupported format or if 'svg' is requested for multiple sentences.
-        """
-        fmt = output_format.lower()
-        renderer = DependencyRenderer(options=self._options)
-
-        if fmt == "html":
-            frag = renderer.render(spec, page=False, minify=self._minify)
-            return self._wrap_html_page(frag, "DependencyVisualizer") if self._page else frag
-
-        if fmt == "svg":
-            if len(spec) != 1:
-                raise VisualizerException(
-                    f"SVG output supports exactly one spec; got {len(spec)}. "
-                    f"Render per sentence (build → choose one), or use output_format='html' for multiple sentences."
-                )
-            p = spec[0]
-            return renderer.render_svg("render_id-0", p["words"], p["arcs"])
-
-        raise VisualizerException(f"Output format {output_format} is not supported.")
-
-    def visualize(
-        self,
-        cas: Cas,
-        *,
-        start: int = 0,
-        end: int = -1,
-        output_format: str = "html",
-    ) -> str:
-        """Convenience: build + render (returns str)."""
-        spec = self.build(cas, start=start, end=end)
-        return self.render(spec, output_format=output_format)
-
-    def _dep_to_dict(self, cas: Cas, covered: FeatureStructure) -> dict[str, Any]:
-        """
-        Build a displaCy-compatible structure for one sentence.
-
-        Returns:
-        - dict with 'words' (tokens with POS) and 'arcs' (dependencies with direction/labels).
-        """
-        covered_pos = list(cas.select_covered(self._pos_type, covering_annotation=covered))
-        offset_to_index = {getattr(p, 'begin', 0): i for i, p in enumerate(covered_pos)}
-
-        # Extract token text and POS tag using the resolved feature name
-        words = [
-            {"text": p.get_covered_text(), "tag": getattr(p, self._pos_value_feature, None)}
-            for p in covered_pos
-        ]
-
-        cbegin: int = getattr(covered, 'begin', 0)
-        cend: int = getattr(covered, 'end', len(cas.sofa_string))
-        arcs: list[dict[str, Any]] = []
-        for d in cas.select(self._dep_type):
-            # Access governor, dependent, and label via resolved feature names
-            gov = getattr(d, self._dep_governor_feature, None)
-            dep = getattr(d, self._dep_dependent_feature, None)
-            label = getattr(d, self._dep_label_feature, None)
-
-            # Skip dependency if essential features are missing
-            if gov is None or dep is None or label is None:
+        self._require_type(cas, self._sentence_type)
+        self._require_type(cas, self._token_type)
+        sentences = []
+        for sentence in cas.select(self._sentence_type):
+            if sentence.begin < start or sentence.end > end:
                 continue
+            spans = [
+                (token.begin, token.end)
+                for token in cas.select_covered(self._token_type, sentence)
+                if text[token.begin : token.end].strip()
+            ]
+            positions = {span: i for i, span in enumerate(spans, start=1)}
+            tokens = []
+            for span in spans:
+                head, label = self._head(span, relations, positions)
+                tokens.append(
+                    DependencyToken(
+                        text=text[span[0] : span[1]],
+                        begin=span[0],
+                        end=span[1],
+                        head=head,
+                        label=label,
+                        lemma=lemmas.get(span),
+                        upos=upos.get(span),
+                        pos=pos.get(span),
+                        morph=morph.get(span),
+                    )
+                )
+            sentences.append(DependencySentence(text[sentence.begin : sentence.end], tuple(tokens)))
 
-            gb = getattr(gov, 'begin', 0)
-            db = getattr(dep, 'begin', 0)
-            if (cbegin <= gb < cend) and (cbegin <= db < cend):
-                if gb in offset_to_index and db in offset_to_index:
-                    start_idx = offset_to_index[gb]
-                    end_idx = offset_to_index[db]
-                    dir_ = "right" if gb <= db else "left"
-                    # Normalize to start <= end; keep direction in 'dir'
-                    if start_idx > end_idx:
-                        start_idx, end_idx = end_idx, start_idx
-                    # Avoid self-loops
-                    if start_idx != end_idx:
-                        arcs.append({
-                            "start": start_idx,
-                            "end": end_idx,
-                            "label": label,
-                            "dir": dir_,
-                        })
+        if self._strict:
+            self._require_content(sentences, start, end)
+        return DependencyView(tuple(sentences))
 
-        return {"words": words, "arcs": arcs}
+    # ---------- helpers ----------
+
+    def _require_content(self, sentences: list[DependencySentence], start: int, end: int) -> None:
+        where = f"in range [{start}, {end}]"
+        if not sentences:
+            raise VisualizerException(f"No sentences of type {self._sentence_type} {where}.")
+        tokens = [token for sentence in sentences for token in sentence.tokens]
+        if not tokens:
+            raise VisualizerException(f"No tokens of type {self._token_type} {where}.")
+        if all(token.head is None for token in tokens):
+            raise VisualizerException(f"No dependencies of type {self._dep_type} {where}.")
+
+    def _head(
+        self,
+        span: Offsets,
+        relations: dict[Offsets, list[tuple[Offsets, str | None]]],
+        positions: dict[Offsets, int],
+    ) -> tuple[int | None, str | None]:
+        """Head position and label of the token with the given offsets."""
+        candidates = relations.get(span, [])
+        if len(candidates) > 1 and self._strict:
+            raise VisualizerException(
+                f"Token at {span} has {len(candidates)} heads, but only trees are supported. "
+                "Use strict=False to keep the first one."
+            )
+        for governor, label in candidates:
+            if governor == span:
+                return 0, label
+            if governor in positions:
+                return positions[governor], label
+        return None, None
+
+    def _relations(self, cas: Cas) -> dict[Offsets, list[tuple[Offsets, str | None]]]:
+        """Offsets of each dependent -> offsets of its governors (itself for the root), labels."""
+        self._require_type(
+            cas,
+            self._dep_type,
+            self._governor_feature,
+            self._dependent_feature,
+            self._label_feature,
+        )
+        relations: dict[Offsets, list[tuple[Offsets, str | None]]] = {}
+        for relation in cas.select(self._dep_type):
+            governor = relation[self._governor_feature]
+            dependent = relation[self._dependent_feature]
+            # DKPro marks the extra edges of enhanced dependencies, which do not form a tree
+            if dependent is None or getattr(relation, "flavor", None) == "enhanced":
+                continue
+            span = (dependent.begin, dependent.end)
+            head = span if governor is None else (governor.begin, governor.end)
+            relations.setdefault(span, []).append((head, relation[self._label_feature]))
+        return relations
+
+    def _values(
+        self, cas: Cas, type_name: str | None, feature: str, *, required: bool = True
+    ) -> dict[Offsets, str]:
+        """Offsets -> feature value for all annotations of an optional type."""
+        if type_name is None:
+            return {}
+        if not cas.typesystem.contains_type(type_name) and type_name.startswith(DKPRO):
+            return {}
+        if required:
+            self._require_type(cas, type_name, feature)
+        values: dict[Offsets, str] = {}
+        annotations: list[FeatureStructure] = cas.select(type_name)
+        for fs in annotations:
+            value = getattr(fs, feature, None)
+            if value is not None:
+                values.setdefault((fs.begin, fs.end), str(value))
+        return values
+
+    @staticmethod
+    def _require_type(cas: Cas, type_name: str, *features: str) -> None:
+        if not cas.typesystem.contains_type(type_name):
+            raise VisualizerException(f"Type {type_name} does not exist in the type system.")
+        available = sorted(f.name for f in cas.typesystem.get_type(type_name).all_features)
+        for feature in features:
+            if feature not in available:
+                raise VisualizerException(
+                    f"Type {type_name} has no feature '{feature}'. "
+                    f"Available: {', '.join(available)}"
+                )

@@ -3,7 +3,7 @@
 The `cas_visualizer` library provides multiple ways to visualize Common Analysis System (CAS) annotations from [dkpro-cassis](https://github.com/dkpro-cassis/dkpro-cassis) and [Udapi](https://udapi.github.io/). It supports rendering in various formats:
 
 - **Spans** - Labeled annotations in the text, as HTML (underlined with [spaCy's displaCy](https://spacy.io/api/displacy) or highlighted) or as Word document (DOCX)
-- **Dependency trees** - spaCy-style HTML/SVG and text trees
+- **Dependency trees** - [displaCy](https://spacy.io/api/displacy) HTML/SVG, text trees and CoNLL-U
 - **Tables** - HTML/CSV/JSON/LaTeX tabular representation of annotations
 - **Heatmaps** - HTML heatmaps showing annotation density
 
@@ -12,7 +12,7 @@ The `cas_visualizer` library provides multiple ways to visualize Common Analysis
 *(see [examples](examples/) for complete implementations; run the snippets from the repository root)*
 
 > The library is moving to a new interface in which `build()` returns a *view* that renders itself.
-> Spans already use it. Dependency trees, tables and heatmaps still use `visualize()`.
+> Spans and dependency trees already use it. Tables and heatmaps still use `visualize()`.
 
 ### 1. Spans
 
@@ -60,30 +60,29 @@ SpanView.register('txt', lambda view: '\n'.join(view.text[s.begin:s.end] for s i
 view.save('spans.txt')
 ```
 
-### 2. Other visualizers
-
-**Dependency trees:**
+### 2. Dependency trees
 
 ```python
-from cas_visualizer import (
-    DependencyVisualizerConfig, SpacyDependencyVisualizer, UdapiDependencyVisualizer
-)
+from cas_visualizer import DependencyVisualizer
 
 dep_ts = load_typesystem(Path('data/dakoda_typesystem.xml'))
 dep_cas = load_cas_from_xmi(Path('data/SWI03_fD_Mo107_c.xmi'), typesystem=dep_ts).get_view('ctok')
 
-config = DependencyVisualizerConfig(
+view = DependencyVisualizer(
     dep_type='org.dakoda.syntax.UDependency',
-    pos_type='de.tudarmstadt.ukp.dkpro.core.api.lexmorph.type.pos.POS',
-    span_type='de.tudarmstadt.ukp.dkpro.core.api.segmentation.type.Sentence',
-)
+    upos_type='custom.UniversalDependencies.POS',
+).build(dep_cas)
 
-# spaCy-style HTML
-html = SpacyDependencyVisualizer(dep_ts, config).visualize(dep_cas)
-
-# Text trees
-text = UdapiDependencyVisualizer(dep_ts, config).visualize(dep_cas)
+print(view.to_text())                          # text trees, color=True for terminals
+svg = view.to_svg(options={'compact': True})   # displaCy options
+view.save('trees.html')
+view.save('trees.conllu')
 ```
+
+The defaults fit DKPro Core, where `DependencyVisualizer()` is enough. Sentence, token and
+dependency annotations are required; lemmas, POS tags and morphology are used if present.
+
+### 3. Other visualizers
 
 **Tables:**
 
@@ -127,8 +126,9 @@ html = heatmap_vis.visualize(cas)
 |---|---|
 | `view.py` | `View` base class with the renderer registry |
 | `span.py` | `SpanVisualizer`, `SpanView`, `Span` |
+| `dependency.py` | `DependencyVisualizer`, `DependencyView` and its sentences and tokens |
 | `render/` | Renderers |
-| `dependency.py`, `table.py`, `heatmap.py` | Visualizers not converted yet (`visualize()` returns a string) |
+| `table.py`, `heatmap.py` | Visualizers not converted yet (`visualize()` returns a string) |
 | `_base.py` | Type, label and color configuration; base class of the unconverted visualizers |
 
 ---

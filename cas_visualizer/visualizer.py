@@ -16,11 +16,10 @@ from cas_visualizer._base import Visualizer, VisualizerException, TypeConfig
 from cas_visualizer.span import Span, SpanView, SpanVisualizer
 from cas_visualizer.table import TableVisualizer
 from cas_visualizer.dependency import (
-    UdapiDependencyVisualizer,
-    SpacyDependencyVisualizer,
-    DependencyVisualizerConfig,
-    DependencyFeatureConfig,
-    UdapiTreeConfig,
+    DependencySentence,
+    DependencyToken,
+    DependencyView,
+    DependencyVisualizer,
 )
 from cas_visualizer.heatmap import HeatmapVisualizer
 from cas_visualizer.view import View
@@ -34,10 +33,9 @@ __all__ = [
     "SpanVisualizer",
     "View",
     "TableVisualizer",
-    "UdapiDependencyVisualizer",
-    "SpacyDependencyVisualizer",
-    "DependencyVisualizerConfig",
-    "DependencyFeatureConfig",
-    "UdapiTreeConfig",
+    "DependencySentence",
+    "DependencyToken",
+    "DependencyView",
+    "DependencyVisualizer",
     "HeatmapVisualizer",
 ]
