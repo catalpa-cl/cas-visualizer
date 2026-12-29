@@ -13,6 +13,7 @@ Examples:
 """
 
 from cas_visualizer._base import TypeConfig, VisualizerException
+from cas_visualizer.constituency import ConstituencyNode, ConstituencyView, ConstituencyVisualizer
 from cas_visualizer.dependency import (
     DependencySentence,
     DependencyToken,
@@ -33,6 +34,9 @@ __all__ = [
     "View",
     "TableView",
     "TableVisualizer",
+    "ConstituencyNode",
+    "ConstituencyView",
+    "ConstituencyVisualizer",
     "DependencySentence",
     "DependencyToken",
     "DependencyView",

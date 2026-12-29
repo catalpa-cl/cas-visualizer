@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from html import escape
 from typing import TYPE_CHECKING
 
+from cas_visualizer.render._drawing import Drawing, Style, scrollable, stack
 from cas_visualizer.render._text_width import DEFAULT_FONT, text_width
 from cas_visualizer.render.png import svg_to_png
 from cas_visualizer.view import wrap_html_page
@@ -39,21 +40,6 @@ class Arc:
         return max(self.head, self.dependent)
 
 
-@dataclass(frozen=True)
-class Style:
-    color: str
-    line_color: str
-    background: str
-    font: str
-
-
-@dataclass(frozen=True)
-class Drawing:
-    content: str
-    width: float
-    height: float
-
-
 def render_dependency_svg(
     view: DependencyView,
     *,
@@ -73,7 +59,7 @@ def render_dependency_svg(
     - font: font families; spacing is computed for Arial
     """
     style = Style(color, line_color, background, font)
-    return _svg([_draw(sentence, style) for sentence in view.sentences], style)
+    return stack([_draw(sentence, style) for sentence in view.sentences], style)
 
 
 def render_dependency_html(
@@ -92,10 +78,7 @@ def render_dependency_html(
     - other options: see `render_dependency_svg`
     """
     style = Style(color, line_color, background, font)
-    fragment = "\n".join(
-        f'<div style="overflow-x: auto; margin-bottom: 1em">{_svg([_draw(s, style)], style)}</div>'
-        for s in view.sentences
-    )
+    fragment = scrollable([_draw(sentence, style) for sentence in view.sentences], style)
     return wrap_html_page(fragment, "Dependencies") if page else fragment
 
 
@@ -264,20 +247,3 @@ def _word(token: DependencyToken, x: float, y: float, style: Style) -> str:
 
 def _tag(token: DependencyToken) -> str:
     return token.upos or token.pos or ""
-
-
-def _svg(drawings: list[Drawing], style: Style) -> str:
-    parts = []
-    y: float = 0
-    for drawing in drawings:
-        parts.append(f'<g transform="translate(0 {y})">\n{drawing.content}\n</g>')
-        y += drawing.height
-    width = max((drawing.width for drawing in drawings), default=0)
-    return (
-        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{y}" '
-        f'viewBox="0 0 {width} {y}" font-family="{escape(style.font)}" '
-        f'fill="{escape(style.color)}" text-anchor="middle">\n'
-        f'<rect width="100%" height="100%" fill="{escape(style.background)}"/>\n'
-        + "\n".join(parts)
-        + "\n</svg>"
-    )
