@@ -22,6 +22,7 @@ from cas_visualizer import (
     ConstituencyVisualizer,
     DependencyVisualizer,
     HeatmapVisualizer,
+    RelationVisualizer,
     SpanVisualizer,
     TableVisualizer,
 )
@@ -35,6 +36,8 @@ ENTITY = f"{DKPRO}.ner.type.NamedEntity"
 ANOMALY = f"{DKPRO}.anomaly.type.GrammarAnomaly"
 LEMMA = f"{DKPRO}.segmentation.type.Lemma"
 POS = f"{DKPRO}.lexmorph.type.pos.POS"
+LINK = f"{DKPRO}.coref.type.CoreferenceLink"
+CHAIN = f"{DKPRO}.coref.type.CoreferenceChain"
 
 
 def spans_underline(cas: Cas) -> bytes:
@@ -60,6 +63,45 @@ def spans_highlight(cas: Cas) -> bytes:
     vis.add_feature(ENTITY, "value", "ORGANIZATION", label="Organization", color="plum")
     view = vis.build(cas, end=403)
     return view.to_png(style="highlight", width=600)
+
+
+def relations(cas: Cas) -> bytes:
+    """Relations
+
+    From annotations with a source and a target. The sample text has none, so they are created here.
+    """
+    Relation = cas.typesystem.create_type("custom.Relation")
+    cas.typesystem.create_feature(Relation, "source", ENTITY)
+    cas.typesystem.create_feature(Relation, "target", ENTITY)
+    cas.typesystem.create_feature(Relation, "label", "uima.cas.String")
+    places = {e.get_covered_text(): e for e in cas.select(ENTITY) if e.begin < 190}
+    hagen, nrw, germany = (places[p] for p in ("Hagen", "Nordrhein-Westfalen", "Deutschland"))
+    cas.add(Relation(begin=161, end=189, source=hagen, target=nrw, label="located in"))
+    cas.add(Relation(begin=122, end=189, source=nrw, target=germany, label="part of"))
+
+    vis = RelationVisualizer()
+    vis.add_type(ENTITY, feature="value", color="lightblue")
+    vis.add_relation("custom.Relation", feature="label")
+    view = vis.build(cas, end=190)
+    return view.to_png(width=760)
+
+
+def relations_coreference(cas: Cas) -> bytes:
+    """Coreference chains
+
+    From linked lists. The members of a chain share a number and a color.
+    """
+    Link, Chain = cas.typesystem.get_type(LINK), cas.typesystem.get_type(CHAIN)
+    for mentions in ([(0, 28), (135, 138), (238, 241)], [(23, 28), (161, 166)]):
+        links = [Link(begin=begin, end=end) for begin, end in mentions]
+        for link, following in zip(links, links[1:]):
+            link.next = following
+        cas.add_all([*links, Chain(first=links[0])])
+
+    vis = RelationVisualizer()
+    vis.add_chain(CHAIN)
+    view = vis.build(cas, end=403)
+    return view.to_png(width=600)
 
 
 def dependencies(cas: Cas) -> bytes:
@@ -132,6 +174,8 @@ def table_tokens(cas: Cas) -> bytes:
 ENTRIES: list[Callable[[Cas], bytes | str]] = [
     spans_underline,
     spans_highlight,
+    relations,
+    relations_coreference,
     dependencies,
     dependencies_text,
     constituents,
@@ -184,7 +228,7 @@ def create(root: Path) -> None:
     images = root / "img" / "gallery"
     images.mkdir(parents=True, exist_ok=True)
 
-    names = ("DKPRO", "ENTITY", "ANOMALY", "LEMMA", "POS")
+    names = ("DKPRO", "ENTITY", "ANOMALY", "LEMMA", "POS", "LINK", "CHAIN")
     constants = [
         line
         for line in Path(__file__).read_text(encoding="utf-8").splitlines()

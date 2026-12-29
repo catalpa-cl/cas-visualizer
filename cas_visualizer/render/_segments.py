@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 from cas_visualizer._base import VisualizerException
 
 if TYPE_CHECKING:
+    from cas_visualizer.relation import RelationView
     from cas_visualizer.span import Span, SpanView
 
 
@@ -18,7 +19,7 @@ class Segment:
     active: tuple[Span, ...]  # outermost first, so the last one is drawn on top
 
 
-def boundaries(view: SpanView) -> list[int]:
+def boundaries(view: SpanView | RelationView) -> list[int]:
     """All offsets at which a span begins or ends, plus both ends of the text."""
     offsets = {0, len(view.text)}
     for span in view.spans:
@@ -26,7 +27,7 @@ def boundaries(view: SpanView) -> list[int]:
     return sorted(offsets)
 
 
-def split_segments(view: SpanView) -> list[Segment]:
+def split_segments(view: SpanView | RelationView) -> list[Segment]:
     """
     Split the text at span boundaries. The segments cover the text exactly once, also when
     spans overlap.

@@ -21,6 +21,7 @@ from cas_visualizer.dependency import (
     DependencyVisualizer,
 )
 from cas_visualizer.heatmap import HeatmapView, HeatmapVisualizer
+from cas_visualizer.relation import Relation, RelationView, RelationVisualizer
 from cas_visualizer.span import Span, SpanView, SpanVisualizer
 from cas_visualizer.table import TableView, TableVisualizer
 from cas_visualizer.view import View
@@ -28,6 +29,9 @@ from cas_visualizer.view import View
 __all__ = [
     "VisualizerException",
     "TypeConfig",
+    "Relation",
+    "RelationView",
+    "RelationVisualizer",
     "Span",
     "SpanView",
     "SpanVisualizer",
