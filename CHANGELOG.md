@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Support for Python 3.14. There is no upper limit for the Python version anymore
+
 ## 0.3.1 (2026-12-29)
 
 ### Changed

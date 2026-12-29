@@ -295,7 +295,7 @@ poetry run python examples/gallery.py
 ### CI/CD
 
 The project uses GitHub Actions for:
-- **Testing** on Python 3.11, 3.12, 3.13 (Linux, macOS, Windows)
+- **Testing** on Python 3.11, 3.12, 3.13, 3.14 (Linux, macOS, Windows)
 - **Linting** with Black, isort, flake8
 - **Type checking** with mypy
 - **Coverage** reporting
