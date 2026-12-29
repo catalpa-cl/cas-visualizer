@@ -4,6 +4,7 @@ The `cas_visualizer` library provides multiple ways to visualize Common Analysis
 
 - **Spans** - Labeled annotations in the text, underlined or highlighted, as HTML, SVG, PNG or Word document (DOCX)
 - **Dependency trees** - HTML/SVG/PNG drawings, text trees and CoNLL-U
+- **Constituency trees** - HTML/SVG/PNG drawings and bracket notation
 - **Tables** - annotations or tokens with all their annotations, as HTML, SVG, PNG, CSV, JSON or LaTeX
 - **Heatmaps** - where in a document annotations occur, as HTML, SVG or PNG
 
@@ -84,7 +85,25 @@ view.save('trees.conllu')
 The defaults fit DKPro Core, where `DependencyVisualizer()` is enough. Sentence, token and
 dependency annotations are required; lemmas, POS tags and morphology are used if present.
 
-### 3. Heatmaps
+### 3. Constituency trees
+
+```python
+from cas_visualizer import ConstituencyView, ConstituencyVisualizer
+
+view = ConstituencyVisualizer().build(cas)
+view.save('constituents.html')
+print(view.to_text())              # bracket notation, as in the Penn Treebank
+
+# From annotations that contain bracket notation
+PENN_TREE = 'de.tudarmstadt.ukp.dkpro.core.api.syntax.type.PennTree'
+view = ConstituencyVisualizer(bracket_type=PENN_TREE).build(cas)
+
+# From the output of a parser such as Stanza, without a CAS
+view = ConstituencyView.from_brackets('(S (NP (PRP I)) (VP (VBD slept)))')
+svg = view.to_svg()
+```
+
+### 4. Heatmaps
 
 One cell per token, colored if an annotation overlaps it. By default, each row is a sentence.
 
@@ -100,7 +119,7 @@ view.save('heatmap.png', cell_px=10)
 view = HeatmapVisualizer([NE], row_mode='flat', max_cols=50).build(cas)
 ```
 
-### 4. Tables
+### 5. Tables
 
 ```python
 from cas_visualizer import TableVisualizer
@@ -155,6 +174,7 @@ Text is drawn in Arial or a similar font. On servers without any of them, instal
 | `view.py` | `View` base class with the renderer registry |
 | `span.py` | `SpanVisualizer`, `SpanView`, `Span` |
 | `dependency.py` | `DependencyVisualizer`, `DependencyView` and its sentences and tokens |
+| `constituency.py` | `ConstituencyVisualizer`, `ConstituencyView`, `ConstituencyNode` |
 | `heatmap.py` | `HeatmapVisualizer`, `HeatmapView` |
 | `render/` | Renderers, and the SVG to PNG conversion |
 | `table.py` | `TableVisualizer`, `TableView` |

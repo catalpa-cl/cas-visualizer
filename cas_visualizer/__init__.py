@@ -13,12 +13,14 @@ Main visualizers:
     - SpanVisualizer: labeled spans in the text, as HTML, SVG, PNG or DOCX
     - TableVisualizer: table of annotations or tokens, as HTML, SVG, PNG, CSV, JSON or LaTeX
     - DependencyVisualizer: dependency trees, as HTML, SVG, PNG, text or CoNLL-U
+    - ConstituencyVisualizer: constituency trees, as HTML, SVG, PNG or bracket notation
     - HeatmapVisualizer: heatmap of annotation density, as HTML, SVG or PNG
 """
 
 from importlib.metadata import PackageNotFoundError, version
 
 from cas_visualizer._base import TypeConfig, VisualizerException
+from cas_visualizer.constituency import ConstituencyNode, ConstituencyView, ConstituencyVisualizer
 from cas_visualizer.dependency import (
     DependencySentence,
     DependencyToken,
@@ -44,6 +46,9 @@ __all__ = [
     "View",
     "TableView",
     "TableVisualizer",
+    "ConstituencyNode",
+    "ConstituencyView",
+    "ConstituencyVisualizer",
     "DependencySentence",
     "DependencyToken",
     "DependencyView",
