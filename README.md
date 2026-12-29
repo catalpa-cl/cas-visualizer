@@ -3,6 +3,7 @@
 The `cas_visualizer` library provides multiple ways to visualize Common Analysis System (CAS) annotations from [dkpro-cassis](https://github.com/dkpro-cassis/dkpro-cassis) and [Udapi](https://udapi.github.io/). It supports rendering in various formats:
 
 - **Spans** - Labeled annotations in the text, underlined or highlighted, as HTML, SVG, PNG or Word document (DOCX)
+- **Relations** - arcs between annotations, such as semantic relations or coreference chains, as HTML, SVG or PNG
 - **Dependency trees** - HTML/SVG/PNG drawings, text trees and CoNLL-U
 - **Constituency trees** - HTML/SVG/PNG drawings and bracket notation
 - **Tables** - annotations or tokens with all their annotations, as HTML, SVG, PNG, CSV, JSON or LaTeX
@@ -69,7 +70,42 @@ SpanView.register('txt', lambda view: '\n'.join(view.text[s.begin:s.end] for s i
 view.save('spans.txt')
 ```
 
-### 2. Dependency trees
+### 2. Relations
+
+Relations are drawn as arcs above the text. They come from annotations that point to a source and a
+target:
+
+```python
+from cas_visualizer import RelationVisualizer
+
+vis = RelationVisualizer()
+vis.add_type('custom.Entity', feature='label')              # labels of the connected annotations
+vis.add_relation('custom.Relation', feature='relationType')
+
+view = vis.build(cas)
+view.save('relations.html')
+view.save('relations.png', width=600)
+```
+
+If the features have other names, pass them, as in
+`vis.add_relation('webanno.custom.Relation', source='Governor', target='Dependent')`.
+
+Relations can also come from linked lists, such as the coreference chains of DKPro Core. The members
+of a chain share a number and a color:
+
+```python
+vis = RelationVisualizer()
+vis.add_chain('de.tudarmstadt.ukp.dkpro.core.api.coref.type.CoreferenceChain')
+view = vis.build(cas)
+```
+
+If two connected annotations are on different lines, a short arc at each of them names the other one:
+`↓ Berlin` continues on a line below, `↑ Bob` on a line above.
+
+The sample files contain no such annotations;
+[relation_example.py](examples/relation_example.py) creates some.
+
+### 3. Dependency trees
 
 ```python
 from cas_visualizer import DependencyVisualizer
@@ -92,7 +128,7 @@ view.save('trees.conllu')
 The defaults fit DKPro Core, where `DependencyVisualizer()` is enough. Sentence, token and
 dependency annotations are required; lemmas, POS tags and morphology are used if present.
 
-### 3. Constituency trees
+### 4. Constituency trees
 
 ```python
 from cas_visualizer import ConstituencyView, ConstituencyVisualizer
@@ -110,7 +146,7 @@ view = ConstituencyView.from_brackets('(S (NP (PRP I)) (VP (VBD slept)))')
 svg = view.to_svg()
 ```
 
-### 4. Heatmaps
+### 5. Heatmaps
 
 One cell per token, colored if an annotation overlaps it. By default, each row is a sentence.
 
@@ -126,7 +162,7 @@ view.save('heatmap.png', cell_px=10)
 view = HeatmapVisualizer([NE], row_mode='flat', max_cols=50).build(cas)
 ```
 
-### 5. Tables
+### 6. Tables
 
 ```python
 from cas_visualizer import TableVisualizer
@@ -180,6 +216,7 @@ Text is drawn in Arial or a similar font. On servers without any of them, instal
 |---|---|
 | `view.py` | `View` base class with the renderer registry |
 | `span.py` | `SpanVisualizer`, `SpanView`, `Span` |
+| `relation.py` | `RelationVisualizer`, `RelationView`, `Relation` |
 | `dependency.py` | `DependencyVisualizer`, `DependencyView` and its sentences and tokens |
 | `constituency.py` | `ConstituencyVisualizer`, `ConstituencyView`, `ConstituencyNode` |
 | `heatmap.py` | `HeatmapVisualizer`, `HeatmapView` |

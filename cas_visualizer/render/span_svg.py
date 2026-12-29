@@ -26,7 +26,7 @@ CHARACTERS = re.compile(r"[^\u0300-\u036f][\u0300-\u036f]*|.", re.DOTALL)
 
 
 @dataclass(frozen=True)
-class Style:
+class SpanStyle:
     highlight: bool
     size: float
     color: str
@@ -94,18 +94,18 @@ def render_span_svg(
     if style == "highlight" and not allow_overlap:
         require_no_overlap(segments)
 
-    look = Style(style == "highlight", font_size, color, background, font)
+    look = SpanStyle(style == "highlight", font_size, color, background, font)
     parts = []
     y: float = MARGIN
     right: float = 0
     labeled: set[int] = set()
-    for line in _wrap(view.text, segments, width - 2 * MARGIN, look):
+    for line in wrap_text(view.text, segments, width - 2 * MARGIN, look):
         if look.highlight:
             shapes, line_right, height = _highlights(line, y, look)
         else:
-            shapes, line_right, height = _underlines(line, y, width - MARGIN, look, labeled)
+            shapes, line_right, height = draw_underlines(line, y, width - MARGIN, look, labeled)
         parts += shapes
-        parts += [_text(piece, y + look.size, look) for piece in line if piece.text.strip()]
+        parts += [draw_text(piece, y + look.size, look) for piece in line if piece.text.strip()]
         right = max(right, line_right)
         y += height
 
@@ -154,7 +154,9 @@ def render_span_png(
 # ---------- layout ----------
 
 
-def _wrap(text: str, segments: list[Segment], width: float, style: Style) -> list[list[Piece]]:
+def wrap_text(
+    text: str, segments: list[Segment], width: float, style: SpanStyle
+) -> list[list[Piece]]:
     """Distribute the text over lines and set the position of each piece."""
     lines: list[list[Piece]] = [[]]
     x: float = 0
@@ -212,7 +214,7 @@ def _wrap(text: str, segments: list[Segment], width: float, style: Style) -> lis
     return lines
 
 
-def _piece(text: str, begin: int, end: int, segment: Segment, style: Style) -> Piece:
+def _piece(text: str, begin: int, end: int, segment: Segment, style: SpanStyle) -> Piece:
     before = after = 0.0
     if style.highlight and segment.active:
         if begin == segment.begin and _starts(segment):
@@ -225,7 +227,7 @@ def _piece(text: str, begin: int, end: int, segment: Segment, style: Style) -> P
     return Piece(content, segment, before, after, text_width(content, style.size))
 
 
-def _characters(piece: Piece, style: Style) -> list[Piece]:
+def _characters(piece: Piece, style: SpanStyle) -> list[Piece]:
     parts = [
         Piece(char, piece.segment, 0, 0, text_width(char, style.size))
         for char in CHARACTERS.findall(piece.text)
@@ -243,20 +245,20 @@ def _ending(segment: Segment) -> list[Span]:
     return [span for span in reversed(segment.active) if span.end == segment.end]
 
 
-def _label_width(label: str, style: Style) -> float:
+def _label_width(label: str, style: SpanStyle) -> float:
     return text_width(label, style.label_size, bold=True) + 6
 
 
 # ---------- drawing ----------
 
 
-def _text(piece: Piece, y: float, style: Style) -> str:
+def draw_text(piece: Piece, y: float, style: SpanStyle) -> str:
     # Makes other fonts fit the layout
     fit = f' textLength="{piece.width:.1f}"' if has_known_width(piece.text) else ""
     return f'<text x="{piece.x:.1f}" y="{y:.1f}"{fit}>{escape(piece.text)}</text>'
 
 
-def _label(label: str, x: float, y: float, style: Style, fill: str) -> str:
+def _label(label: str, x: float, y: float, style: SpanStyle, fill: str) -> str:
     size = style.label_size
     return (
         f'<text x="{x:.1f}" y="{y:.1f}" font-size="{size:g}" font-weight="bold" '
@@ -264,7 +266,7 @@ def _label(label: str, x: float, y: float, style: Style, fill: str) -> str:
     )
 
 
-def _highlights(line: list[Piece], y: float, style: Style) -> tuple[list[str], float, float]:
+def _highlights(line: list[Piece], y: float, style: SpanStyle) -> tuple[list[str], float, float]:
     """Boxes and labels of a line, its right end and its height."""
     shapes = []
     top, height = y - 0.15 * style.size, 1.5 * style.size
@@ -301,8 +303,8 @@ def _highlights(line: list[Piece], y: float, style: Style) -> tuple[list[str], f
     return shapes, right, 1.8 * style.size
 
 
-def _underlines(
-    line: list[Piece], y: float, limit: float, style: Style, labeled: set[int]
+def draw_underlines(
+    line: list[Piece], y: float, limit: float, style: SpanStyle, labeled: set[int]
 ) -> tuple[list[str], float, float]:
     """
     Lines and labels below a line of text, its right end and its height.

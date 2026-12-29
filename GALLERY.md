@@ -20,6 +20,8 @@ ENTITY = f"{DKPRO}.ner.type.NamedEntity"
 ANOMALY = f"{DKPRO}.anomaly.type.GrammarAnomaly"
 LEMMA = f"{DKPRO}.segmentation.type.Lemma"
 POS = f"{DKPRO}.lexmorph.type.pos.POS"
+LINK = f"{DKPRO}.coref.type.CoreferenceLink"
+CHAIN = f"{DKPRO}.coref.type.CoreferenceChain"
 ```
 
 ## Spans, underlined
@@ -50,6 +52,49 @@ view.to_png(style="highlight", width=600)
 ```
 
 <img src="img/gallery/spans_highlight.png" width="594" alt="Spans, highlighted">
+
+## Relations
+
+From annotations with a source and a target. The sample text has none, so they are created here.
+
+```python
+Relation = cas.typesystem.create_type("custom.Relation")
+cas.typesystem.create_feature(Relation, "source", ENTITY)
+cas.typesystem.create_feature(Relation, "target", ENTITY)
+cas.typesystem.create_feature(Relation, "label", "uima.cas.String")
+places = {e.get_covered_text(): e for e in cas.select(ENTITY) if e.begin < 190}
+hagen, nrw, germany = (places[p] for p in ("Hagen", "Nordrhein-Westfalen", "Deutschland"))
+cas.add(Relation(begin=161, end=189, source=hagen, target=nrw, label="located in"))
+cas.add(Relation(begin=122, end=189, source=nrw, target=germany, label="part of"))
+
+vis = RelationVisualizer()
+vis.add_type(ENTITY, feature="value", color="lightblue")
+vis.add_relation("custom.Relation", feature="label")
+view = vis.build(cas, end=190)
+view.to_png(width=760)
+```
+
+<img src="img/gallery/relations.png" width="737" alt="Relations">
+
+## Coreference chains
+
+From linked lists. The members of a chain share a number and a color.
+
+```python
+Link, Chain = cas.typesystem.get_type(LINK), cas.typesystem.get_type(CHAIN)
+for mentions in ([(0, 28), (135, 138), (238, 241)], [(23, 28), (161, 166)]):
+    links = [Link(begin=begin, end=end) for begin, end in mentions]
+    for link, following in zip(links, links[1:]):
+        link.next = following
+    cas.add_all([*links, Chain(first=links[0])])
+
+vis = RelationVisualizer()
+vis.add_chain(CHAIN)
+view = vis.build(cas, end=403)
+view.to_png(width=600)
+```
+
+<img src="img/gallery/relations_coreference.png" width="595" alt="Coreference chains">
 
 ## Dependency trees
 
