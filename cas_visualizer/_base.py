@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from bisect import bisect_left, bisect_right
 from dataclasses import dataclass, field
 from itertools import cycle
 from typing import Any, ItemsView, Iterator
@@ -47,6 +48,13 @@ def require_type(cas: Cas, type_name: str, *features: str) -> None:
             raise VisualizerException(
                 f"Type {type_name} has no feature '{feature}'. Available: {', '.join(available)}"
             )
+
+
+def overlapping_tokens(begins: list[int], ends: list[int], begin: int, end: int) -> range:
+    """Indices of the tokens (given by sorted offsets) that overlap the span [begin, end)."""
+    if begin >= end:
+        return range(0)
+    return range(bisect_right(ends, begin), bisect_left(begins, end))
 
 
 # ---------- Type configuration ----------

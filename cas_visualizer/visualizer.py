@@ -21,7 +21,7 @@ from cas_visualizer.dependency import (
 )
 from cas_visualizer.heatmap import HeatmapView, HeatmapVisualizer
 from cas_visualizer.span import Span, SpanView, SpanVisualizer
-from cas_visualizer.table import TableRow, TableView, TableVisualizer
+from cas_visualizer.table import TableView, TableVisualizer
 from cas_visualizer.view import View
 
 __all__ = [
@@ -31,7 +31,6 @@ __all__ = [
     "SpanView",
     "SpanVisualizer",
     "View",
-    "TableRow",
     "TableView",
     "TableVisualizer",
     "DependencySentence",

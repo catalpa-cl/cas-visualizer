@@ -2,24 +2,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, cast
 
-from cas_visualizer.view import wrap_html_page
-
 if TYPE_CHECKING:
     from cas_visualizer.table import TableView
-
-
-def render_table_html(
-    view: TableView, *, title: str = "Annotations", page: bool = False, **options: Any
-) -> str:
-    """
-    Render as HTML table.
-
-    - title: title of the page
-    - page: return a full HTML document instead of a fragment
-    - options: see `pandas.DataFrame.to_html`
-    """
-    fragment = cast(str, view.to_dataframe().to_html(**{"index": False, **options}))
-    return wrap_html_page(fragment, title) if page else fragment
 
 
 def render_table_csv(view: TableView, **options: Any) -> str:
