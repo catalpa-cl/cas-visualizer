@@ -15,6 +15,7 @@ venv.bak/
 .vscode/*
 
 poetry.lock
+uv.lock
 
 dist
 

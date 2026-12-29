@@ -243,6 +243,14 @@ cd cas-visualizer
 poetry install --extras png
 ```
 
+This needs Poetry 2.2 or newer. You can also use uv or pip (25.1 or newer), and then run the commands
+below with `uv run` or directly instead of `poetry run`:
+
+```bash
+uv sync --extra png
+pip install -e '.[png]' --group dev    # in a virtual environment
+```
+
 ### Running Tests
 
 ```bash
