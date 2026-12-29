@@ -16,6 +16,8 @@ Main visualizers:
     - HeatmapVisualizer: heatmap of annotation density, as HTML, SVG or PNG
 """
 
+from importlib.metadata import PackageNotFoundError, version
+
 from cas_visualizer._base import TypeConfig, VisualizerException
 from cas_visualizer.dependency import (
     DependencySentence,
@@ -28,7 +30,10 @@ from cas_visualizer.span import Span, SpanView, SpanVisualizer
 from cas_visualizer.table import TableView, TableVisualizer
 from cas_visualizer.view import View
 
-__version__ = "0.2.0"
+try:
+    __version__ = version("cas-visualizer")  # set in pyproject.toml
+except PackageNotFoundError:  # source code without installation
+    __version__ = "unknown"
 
 __all__ = [
     "VisualizerException",

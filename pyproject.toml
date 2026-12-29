@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "cas-visualizer"
-version = "0.2.0"
+version = "0.3.0.dev0"
 license = "MIT"
 description = "Visualize CAS (Common Annotation System) annotations in multiple formats: labeled spans, dependency trees, tables, heatmaps, and DOCX with colored annotations."
 authors = [
