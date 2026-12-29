@@ -8,6 +8,7 @@ from cassis import Cas
 from docx.enum.text import WD_COLOR_INDEX
 
 from cas_visualizer import Span, SpanView, SpanVisualizer, View, VisualizerException
+from cas_visualizer.render.span_html import _assign_rows
 
 T_ENT = "de.tudarmstadt.ukp.dkpro.core.api.ner.type.NamedEntity"
 
@@ -109,6 +110,26 @@ def test_html_adjacent_spans_do_not_overlap():
 @pytest.mark.parametrize("style", ["underline", "highlight"])
 def test_html_empty_span_at_end(style):
     assert "abc" in SpanView("abc", (Span(3, 3, "X", "plum"),)).to_html(style=style)
+
+
+def test_html_underline_text_and_labels():
+    html = OVERLAPPING.to_html()
+    # Labels are at the beginning of their span, each once; no text is duplicated
+    assert text_of(html) == "I P1saw P2a dog."
+
+
+def test_html_underline_rows():
+    a, b, c = Span(0, 5, "A"), Span(3, 8, "B"), Span(9, 12, "C")
+    assert _assign_rows(SpanView("aaaaaaaa ccc", (a, b, c))) == {a: 0, b: 1, c: 0}
+    # The label of the first span is longer than its text
+    a, b = Span(0, 1, "LONG-LABEL"), Span(2, 3, "B")
+    assert _assign_rows(SpanView("a b", (a, b))) == {a: 0, b: 1}
+
+
+def test_html_underline_colors_belong_to_spans():
+    view = SpanView("ab", (Span(0, 1, "X", "plum"), Span(1, 2, "X", "orange")))
+    html = view.to_html()
+    assert "plum" in html and "orange" in html
 
 
 def test_html_page():

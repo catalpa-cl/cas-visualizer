@@ -2,8 +2,8 @@
 
 The `cas_visualizer` library provides multiple ways to visualize Common Analysis System (CAS) annotations from [dkpro-cassis](https://github.com/dkpro-cassis/dkpro-cassis) and [Udapi](https://udapi.github.io/). It supports rendering in various formats:
 
-- **Spans** - Labeled annotations in the text, as HTML (underlined with [spaCy's displaCy](https://spacy.io/api/displacy) or highlighted) or as Word document (DOCX)
-- **Dependency trees** - [displaCy](https://spacy.io/api/displacy) HTML/SVG/PNG, text trees and CoNLL-U
+- **Spans** - Labeled annotations in the text, as HTML (underlined or highlighted) or as Word document (DOCX)
+- **Dependency trees** - HTML/SVG/PNG drawings, text trees and CoNLL-U
 - **Tables** - HTML/CSV/JSON/LaTeX tabular representation of annotations
 - **Heatmaps** - where in a document annotations occur, as HTML, SVG or PNG
 
@@ -73,9 +73,9 @@ view = DependencyVisualizer(
 ).build(dep_cas)
 
 print(view.to_text())                          # text trees, color=True for terminals
-svg = view.to_svg(options={'compact': True})   # displaCy options
+svg = view.to_svg(line_color='steelblue')      # also color, background and font
 view.save('trees.html')
-view.save('trees.png', scale=2)                # needs the png extra, see below
+view.save('trees.png', scale=3)                # needs the png extra, see below
 view.save('trees.conllu')
 ```
 
@@ -121,8 +121,8 @@ dependency:
 pip install 'cas-visualizer[png]'
 ```
 
-Dependency trees use Arial. On Linux, install a substitute such as Liberation Sans
-(`fonts-liberation`) or choose another font with `options={'font': '...'}`.
+Dependency trees use Arial or a similar font. On servers without any of them, install Liberation Sans
+(`fonts-liberation` on Debian and Ubuntu) or choose another font with `font='...'`.
 
 ---
 

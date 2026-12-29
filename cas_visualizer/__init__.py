@@ -2,7 +2,7 @@
 cas_visualizer: Visualize CAS (Common Annotation System) annotations.
 
 A Python library for visualizing annotations from the Common Annotation System (CAS)
-in various formats including Spacy-style HTML spans, dependency trees, tables, heatmaps, and DOCX.
+in various formats including labeled spans, dependency trees, tables, heatmaps, and DOCX.
 
 Quick start:
     >>> from cas_visualizer import SpanVisualizer

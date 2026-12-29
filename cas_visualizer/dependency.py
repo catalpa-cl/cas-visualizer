@@ -8,7 +8,7 @@ from cassis.typesystem import FeatureStructure
 
 from cas_visualizer._base import DKPRO, VisualizerException, require_type, resolve_range
 from cas_visualizer.render.dependency_conllu import render_dependency_conllu
-from cas_visualizer.render.dependency_displacy import (
+from cas_visualizer.render.dependency_svg import (
     render_dependency_html,
     render_dependency_png,
     render_dependency_svg,
@@ -51,17 +51,17 @@ class DependencyView(View):
 
     sentences: tuple[DependencySentence, ...]
 
-    def to_html(self, *, options: dict[str, Any] | None = None, page: bool = False) -> str:
+    def to_html(self, *, page: bool = False, **options: Any) -> str:
         """Render as HTML, see `render_dependency_html`."""
-        return cast(str, self.render("html", options=options, page=page))
+        return cast(str, self.render("html", page=page, **options))
 
-    def to_svg(self, *, options: dict[str, Any] | None = None) -> str:
+    def to_svg(self, **options: Any) -> str:
         """Render as a single SVG, see `render_dependency_svg`."""
-        return cast(str, self.render("svg", options=options))
+        return cast(str, self.render("svg", **options))
 
-    def to_png(self, *, options: dict[str, Any] | None = None, scale: float = 1) -> bytes:
+    def to_png(self, *, scale: float = 2, **options: Any) -> bytes:
         """Render as a single PNG, see `render_dependency_png`."""
-        return cast(bytes, self.render("png", options=options, scale=scale))
+        return cast(bytes, self.render("png", scale=scale, **options))
 
     def to_text(
         self,

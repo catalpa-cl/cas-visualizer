@@ -2,7 +2,7 @@
 name = "cas-visualizer"
 version = "0.2.0"
 license = "MIT"
-description = "Visualize CAS (Common Annotation System) annotations in multiple formats: spaCy-style HTML spans, dependency trees, tables, heatmaps, and DOCX with colored annotations."
+description = "Visualize CAS (Common Annotation System) annotations in multiple formats: labeled spans, dependency trees, tables, heatmaps, and DOCX with colored annotations."
 authors = [
     "Torsten Zesch <torsten.zesch@gmail.com>",
     "Dominic Gardner <dmnc.crl.grdnr@gmail.com>",
@@ -10,7 +10,7 @@ authors = [
 readme = "README.md"
 packages = [{include = "cas_visualizer"}]
 repository = "https://github.com/catalpa-cl/cas-visualizer"
-keywords = ["cas", "visualization", "annotation", "nlp", "spacy"]
+keywords = ["cas", "visualization", "annotation", "nlp"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
@@ -28,7 +28,7 @@ classifiers = [
 python = ">=3.11,<3.14"
 pandas = ">=1.5.0"
 dkpro-cassis = ">=0.10.0"
-spacy = ">=3.2.0"
+jinja2 = ">=3.1.2"  # used by pandas for LaTeX
 python-docx = "^1.2.0"
 udapi = "^0.5.1"
 resvg-py = {version = ">=0.6.0", optional = true}
@@ -123,7 +123,7 @@ profile = "black"
 line_length = 100
 skip_glob = ["*/migrations/*", "*/settings/*"]
 known_first_party = ["cas_visualizer"]
-known_third_party = ["cassis", "pandas", "spacy", "udapi"]
+known_third_party = ["cassis", "pandas", "udapi"]
 
 [tool.pylint]
 max-line-length = 100

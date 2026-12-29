@@ -21,9 +21,9 @@ view = vis.build(cas)
 print(view.to_text(color=True))
 print(view.to_text(attributes="form,deprel", layout="classic"))
 
-# Files; the options are passed on to displaCy
+# Files
 out = Path(tempfile.mkdtemp())
 view.save(out / "trees.conllu")
-view.save(out / "trees.svg", options={"compact": True, "distance": 120})
-view.save(out / "trees.png", scale=2)  # needs the png extra
+view.save(out / "trees.svg", line_color="steelblue")
+view.save(out / "trees.png", scale=3)  # needs the png extra
 webbrowser.open(view.save(out / "trees.html").as_uri())

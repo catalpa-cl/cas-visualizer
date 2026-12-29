@@ -1,5 +1,6 @@
 import re
 import sys
+from itertools import combinations
 from xml.dom import minidom
 
 import pytest
@@ -13,6 +14,8 @@ from cas_visualizer import (
     DependencyVisualizer,
     VisualizerException,
 )
+from cas_visualizer.render._text_width import text_width
+from cas_visualizer.render.dependency_svg import _arcs, _line_offsets
 
 DKPRO = "de.tudarmstadt.ukp.dkpro.core.api"
 T_DEP = "org.dakoda.syntax.UDependency"
@@ -110,7 +113,7 @@ def test_strict_without_tokens(typesystem):
     with pytest.raises(VisualizerException, match="No tokens"):
         DependencyVisualizer(T_DEP).build(cas)
     view = DependencyVisualizer(T_DEP, strict=False).build(cas)
-    for fmt in view.formats():
+    for fmt in ("conllu", "html", "svg", "txt"):
         view.render(fmt)
 
 
@@ -135,33 +138,76 @@ def test_html():
     assert TWO.to_html(page=True).startswith("<!doctype html>")
 
 
+def svg_texts(svg):
+    """Text -> (x, y) within its sentence."""
+    return {
+        n.firstChild.data: (float(n.getAttribute("x")), float(n.getAttribute("y")))
+        for n in minidom.parseString(svg).getElementsByTagName("text")
+        if n.firstChild
+    }
+
+
 def test_svg_contains_all_sentences_without_overlap():
-    outer = minidom.parseString(TWO.to_svg()).documentElement
-    inner = [n for n in outer.childNodes if n.nodeName == "svg"]
-    assert len(inner) == 2
-    first, second = inner
-    assert float(second.getAttribute("y")) == float(first.getAttribute("height"))
-    assert float(outer.getAttribute("height")) == sum(
-        float(s.getAttribute("height")) for s in inner
-    )
+    svg = TWO.to_svg()
+    assert {"I", "saw", "it", "It", "barked", "nsubj", "obj", "root"} <= set(svg_texts(svg))
+    heights = [
+        float(
+            minidom.parseString(DependencyView((s,)).to_svg()).documentElement.getAttribute(
+                "height"
+            )
+        )
+        for s in TWO.sentences
+    ]
+    assert f"translate(0 {heights[0]:g})" in svg
+    assert f'height="{sum(heights):g}"' in svg
 
 
-def test_svg_ids_are_unique():
-    ids = re.findall(r' id="([^"]+)"', TWO.to_svg() + TWO.to_svg())
-    assert len(ids) == len(set(ids))
+def test_svg_arrow_points_at_dependent():
+    svg = DependencyView((sentence(("a", 2, "x"), ("bbb", None, None)),)).to_svg()
+    (arrow,) = re.findall(r'd="M([\d.]+) [\d.]+l-', svg)
+    assert float(arrow) == svg_texts(svg)["a"][0]
 
 
-def test_svg_arc_direction():
-    # Arrowheads point at the dependent: left of the head for "I", right of it for "it"
-    svg = DependencyView(TWO.sentences[:1]).to_svg(options={"distance": 100, "offset_x": 50})
-    heads = [float(x) for x in re.findall(r'class="displacy-arrowhead" d="M([\d.]+)', svg)]
-    assert heads[0] < 150 < heads[1]
+def test_svg_escapes():
+    view = DependencyView((sentence(("a&b", 2, "<b>&"), ("b", 0, "root")),))
+    svg = view.to_svg(font='"><script>')
+    assert {"a&b", "<b>&"} <= set(svg_texts(svg))
+    assert "<script>" not in svg
 
 
-def test_svg_escapes_labels():
-    view = DependencyView((sentence(("a", 2, "<b>&"), ("b", 0, "root")),))
-    minidom.parseString(view.to_svg())
-    assert "&lt;b&gt;&amp;" in view.to_svg()
+def test_svg_missing_heads():
+    svg = DependencyView((sentence(("a", None, None), ("b", None, None)),)).to_svg()
+    assert {"a", "b"} <= set(svg_texts(svg)) and "root" not in svg_texts(svg)
+
+
+def test_svg_long_words_and_labels_fit():
+    words = [
+        ("Donaudampfschiff", 2, "a-very-long-label:pass"),
+        ("x", 0, "root"),
+        ("Fahrt" * 9, 2, "y"),
+    ]
+    pos = svg_texts(DependencyView((sentence(*words),)).to_svg())
+    first, second, third = (pos[w[0]][0] for w in words)
+    assert second - first > text_width("a-very-long-label:pass", 11)
+    assert third - second > text_width("Fahrt" * 9, 13, bold=True) / 2
+
+
+def test_arcs_on_the_same_level_never_overlap():
+    # 1-3 and 2-4 cross, without a shorter arc below them
+    crossing = sentence(("a", 3, "x"), ("b", 4, "y"), ("c", 0, "root"), ("d", 1, "z"))
+    arcs = _arcs(crossing)
+    assert len(arcs) == 3
+    for one, other in combinations(arcs, 2):
+        if one.level == other.level:
+            assert one.right <= other.left or other.right <= one.left
+
+
+def test_lines_at_a_word_are_apart():
+    s = sentence(("a", 2, "x"), ("b", 0, "root"), ("c", 2, "x"), ("d", 2, "x"))
+    offsets = _line_offsets(s.tokens, _arcs(s))
+    assert [len(o) for o in offsets] == [1, 4, 1, 1]
+    assert len(set(offsets[1].values())) == 4
+    assert offsets[0].popitem()[1] == 0
 
 
 def test_text():
@@ -189,7 +235,7 @@ def test_missing_head():
     view = DependencyView((sentence(("a", None, None), ("b", 0, "root")),))
     assert view.to_conllu().splitlines()[2].split("\t")[6:8] == ["_", "_"]
     assert "a" in view.to_text()
-    assert "displacy-arc" not in view.to_svg()
+    assert "<rect" in view.to_svg()
 
 
 def test_conllu_roundtrip(cas_two_sentences):
@@ -229,9 +275,9 @@ def test_save(tmp_path, suffix):
 
 def test_png():
     pytest.importorskip("resvg_py")
-    png = TWO.to_png(options={"bg": "#000000", "color": "#ffffff"})
+    png = TWO.to_png(background="#000000", color="#ffffff")
     assert png.startswith(b"\x89PNG")
-    assert len(TWO.to_png(scale=2)) > len(TWO.to_png())
+    assert len(TWO.to_png(scale=3)) > len(TWO.to_png())
 
 
 def test_png_without_font(monkeypatch):
