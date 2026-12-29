@@ -25,4 +25,5 @@ print(view.to_text(attributes="form,deprel", layout="classic"))
 out = Path(tempfile.mkdtemp())
 view.save(out / "trees.conllu")
 view.save(out / "trees.svg", options={"compact": True, "distance": 120})
+view.save(out / "trees.png", scale=2)  # needs the png extra
 webbrowser.open(view.save(out / "trees.html").as_uri())

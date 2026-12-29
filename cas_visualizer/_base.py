@@ -25,6 +25,33 @@ class VisualizerException(Exception):
     pass
 
 
+# ---------- Helpers for build() ----------
+
+DKPRO = "de.tudarmstadt.ukp.dkpro.core.api"
+
+
+def resolve_range(cas: Cas, start: int, end: int) -> tuple[int, int]:
+    """Check a character range; end = -1 means end of document."""
+    length = len(cas.sofa_string or "")
+    if end == -1:
+        end = length
+    if not 0 <= start <= end <= length:
+        raise VisualizerException(f"Invalid range [{start}, {end}] for document length {length}.")
+    return start, end
+
+
+def require_type(cas: Cas, type_name: str, *features: str) -> None:
+    """Raise if the type system lacks the type or one of its features."""
+    if not cas.typesystem.contains_type(type_name):
+        raise VisualizerException(f"Type {type_name} does not exist in the type system.")
+    available = sorted(f.name for f in cas.typesystem.get_type(type_name).all_features)
+    for feature in features:
+        if feature not in available:
+            raise VisualizerException(
+                f"Type {type_name} has no feature '{feature}'. Available: {', '.join(available)}"
+            )
+
+
 # ---------- Type configuration ----------
 
 @dataclass

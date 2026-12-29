@@ -21,7 +21,7 @@ from cas_visualizer.dependency import (
     DependencyView,
     DependencyVisualizer,
 )
-from cas_visualizer.heatmap import HeatmapVisualizer
+from cas_visualizer.heatmap import HeatmapView, HeatmapVisualizer
 from cas_visualizer.view import View
 
 __all__ = [
@@ -37,5 +37,6 @@ __all__ = [
     "DependencyToken",
     "DependencyView",
     "DependencyVisualizer",
+    "HeatmapView",
     "HeatmapVisualizer",
 ]

@@ -12,8 +12,8 @@ Quick start:
 Main visualizers:
     - SpanVisualizer: labeled spans in the text, as HTML or DOCX
     - TableVisualizer: CSV/HTML table of annotations
-    - DependencyVisualizer: dependency trees, as HTML, SVG, text or CoNLL-U
-    - HeatmapVisualizer: HTML heatmap of annotation density
+    - DependencyVisualizer: dependency trees, as HTML, SVG, PNG, text or CoNLL-U
+    - HeatmapVisualizer: heatmap of annotation density, as HTML, SVG or PNG
 """
 
 from cas_visualizer._base import Visualizer, VisualizerException, TypeConfig
@@ -25,7 +25,7 @@ from cas_visualizer.dependency import (
     DependencyView,
     DependencyVisualizer,
 )
-from cas_visualizer.heatmap import HeatmapVisualizer
+from cas_visualizer.heatmap import HeatmapView, HeatmapVisualizer
 from cas_visualizer.view import View
 
 __version__ = "0.2.0"
@@ -43,5 +43,6 @@ __all__ = [
     "DependencyToken",
     "DependencyView",
     "DependencyVisualizer",
+    "HeatmapView",
     "HeatmapVisualizer",
 ]

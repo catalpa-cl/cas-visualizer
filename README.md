@@ -3,16 +3,16 @@
 The `cas_visualizer` library provides multiple ways to visualize Common Analysis System (CAS) annotations from [dkpro-cassis](https://github.com/dkpro-cassis/dkpro-cassis) and [Udapi](https://udapi.github.io/). It supports rendering in various formats:
 
 - **Spans** - Labeled annotations in the text, as HTML (underlined with [spaCy's displaCy](https://spacy.io/api/displacy) or highlighted) or as Word document (DOCX)
-- **Dependency trees** - [displaCy](https://spacy.io/api/displacy) HTML/SVG, text trees and CoNLL-U
+- **Dependency trees** - [displaCy](https://spacy.io/api/displacy) HTML/SVG/PNG, text trees and CoNLL-U
 - **Tables** - HTML/CSV/JSON/LaTeX tabular representation of annotations
-- **Heatmaps** - HTML heatmaps showing annotation density
+- **Heatmaps** - where in a document annotations occur, as HTML, SVG or PNG
 
 ## Quick start
 
 *(see [examples](examples/) for complete implementations; run the snippets from the repository root)*
 
 > The library is moving to a new interface in which `build()` returns a *view* that renders itself.
-> Spans and dependency trees already use it. Tables and heatmaps still use `visualize()`.
+> Only tables still use `visualize()`.
 
 ### 1. Spans
 
@@ -76,41 +76,52 @@ view = DependencyVisualizer(
 print(view.to_text())                          # text trees, color=True for terminals
 svg = view.to_svg(options={'compact': True})   # displaCy options
 view.save('trees.html')
+view.save('trees.png', scale=2)                # needs the png extra, see below
 view.save('trees.conllu')
 ```
 
 The defaults fit DKPro Core, where `DependencyVisualizer()` is enough. Sentence, token and
 dependency annotations are required; lemmas, POS tags and morphology are used if present.
 
-### 3. Other visualizers
+### 3. Heatmaps
 
-**Tables:**
+One cell per token, colored if an annotation overlaps it. By default, each row is a sentence.
+
+```python
+from cas_visualizer import HeatmapVisualizer
+
+view = HeatmapVisualizer([NE]).build(cas)
+html = view.to_html(title='Named entities', cell_px=10)
+svg = view.to_svg(color='#FF4500', mode='density')   # opacity by number of annotations
+view.save('heatmap.png', cell_px=10)
+
+# Ignore sentences and start a new row after 50 tokens
+view = HeatmapVisualizer([NE], row_mode='flat', max_cols=50).build(cas)
+```
+
+### 4. Tables
 
 ```python
 from cas_visualizer import TableVisualizer
 
 table_vis = TableVisualizer(ts)
-table_vis.add_type(name='de.tudarmstadt.ukp.dkpro.core.api.ner.type.NamedEntity')
+table_vis.add_type(name=NE)
 
-# CSV format
 csv_output = table_vis.visualize(cas, output_format='csv')
-
-# HTML format
 html_output = table_vis.visualize(cas, output_format='html')
 ```
 
-**Heatmaps:**
+### PNG export
 
-```python
-from cas_visualizer import HeatmapVisualizer
+PNG files are converted from SVG by [resvg](https://github.com/linebender/resvg), an optional
+dependency:
 
-heatmap_vis = HeatmapVisualizer(
-    ts,
-    token_type='de.tudarmstadt.ukp.dkpro.core.api.segmentation.type.Token',
-    types=[NE],
-)
-html = heatmap_vis.visualize(cas)
+```bash
+pip install 'cas-visualizer[png]'
 ```
+
+Dependency trees use Arial. On Linux, install a substitute such as Liberation Sans
+(`fonts-liberation`) or choose another font with `options={'font': '...'}`.
 
 ---
 
@@ -127,9 +138,10 @@ html = heatmap_vis.visualize(cas)
 | `view.py` | `View` base class with the renderer registry |
 | `span.py` | `SpanVisualizer`, `SpanView`, `Span` |
 | `dependency.py` | `DependencyVisualizer`, `DependencyView` and its sentences and tokens |
-| `render/` | Renderers |
-| `table.py`, `heatmap.py` | Visualizers not converted yet (`visualize()` returns a string) |
-| `_base.py` | Type, label and color configuration; base class of the unconverted visualizers |
+| `heatmap.py` | `HeatmapVisualizer`, `HeatmapView` |
+| `render/` | Renderers, and the SVG to PNG conversion |
+| `table.py` | Not converted yet (`visualize()` returns a string) |
+| `_base.py` | Type, label and color configuration; base class of the table visualizer |
 
 ---
 
@@ -140,7 +152,7 @@ html = heatmap_vis.visualize(cas)
 ```bash
 git clone https://github.com/zesch/cas-visualizer.git
 cd cas-visualizer
-poetry install
+poetry install --extras png
 ```
 
 ### Running Tests

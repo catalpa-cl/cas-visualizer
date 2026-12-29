@@ -1,4 +1,5 @@
 import re
+import sys
 from xml.dom import minidom
 
 import pytest
@@ -125,7 +126,7 @@ TWO = DependencyView(
 
 
 def test_formats():
-    assert DependencyView.formats() == ["conllu", "html", "svg", "txt"]
+    assert DependencyView.formats() == ["conllu", "html", "png", "svg", "txt"]
 
 
 def test_html():
@@ -223,3 +224,24 @@ def test_conllu_special_values():
 @pytest.mark.parametrize("suffix", ["conllu", "html", "svg", "txt"])
 def test_save(tmp_path, suffix):
     assert "barked" in TWO.save(tmp_path / f"trees.{suffix}").read_text(encoding="utf-8")
+
+
+def test_png():
+    pytest.importorskip("resvg_py")
+    png = TWO.to_png(options={"bg": "#000000", "color": "#ffffff"})
+    assert png.startswith(b"\x89PNG")
+    assert len(TWO.to_png(scale=2)) > len(TWO.to_png())
+
+
+def test_png_without_font(monkeypatch):
+    """resvg silently leaves out text if it finds no font."""
+    pytest.importorskip("resvg_py")
+    monkeypatch.setattr("cas_visualizer.render.png._can_draw_text", lambda font: False)
+    with pytest.raises(VisualizerException, match="Cannot draw text"):
+        TWO.to_png()
+
+
+def test_png_without_resvg(monkeypatch):
+    monkeypatch.setitem(sys.modules, "resvg_py", None)
+    with pytest.raises(VisualizerException, match="cas-visualizer\\[png\\]"):
+        TWO.to_png()

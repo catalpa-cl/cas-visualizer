@@ -6,16 +6,15 @@ from typing import Any, cast
 from cassis import Cas
 from cassis.typesystem import FeatureStructure
 
-from cas_visualizer._base import VisualizerException
+from cas_visualizer._base import DKPRO, VisualizerException, require_type, resolve_range
 from cas_visualizer.render.dependency_conllu import render_dependency_conllu
 from cas_visualizer.render.dependency_displacy import (
     render_dependency_html,
+    render_dependency_png,
     render_dependency_svg,
 )
 from cas_visualizer.render.dependency_text import render_dependency_text
 from cas_visualizer.view import View
-
-DKPRO = "de.tudarmstadt.ukp.dkpro.core.api"
 
 Offsets = tuple[int, int]
 
@@ -60,6 +59,10 @@ class DependencyView(View):
         """Render as a single SVG, see `render_dependency_svg`."""
         return cast(str, self.render("svg", options=options))
 
+    def to_png(self, *, options: dict[str, Any] | None = None, scale: float = 1) -> bytes:
+        """Render as a single PNG, see `render_dependency_png`."""
+        return cast(bytes, self.render("png", options=options, scale=scale))
+
     def to_text(
         self,
         *,
@@ -81,6 +84,7 @@ class DependencyView(View):
 
 DependencyView.register("html", render_dependency_html)
 DependencyView.register("svg", render_dependency_svg)
+DependencyView.register("png", render_dependency_png)
 DependencyView.register("txt", render_dependency_text)
 DependencyView.register("conllu", render_dependency_conllu)
 
@@ -133,12 +137,7 @@ class DependencyVisualizer:
     def build(self, cas: Cas, *, start: int = 0, end: int = -1) -> DependencyView:
         """Collect the trees of all sentences that lie fully inside [start, end)."""
         text = cas.sofa_string or ""
-        if end == -1:
-            end = len(text)
-        if not 0 <= start <= end <= len(text):
-            raise VisualizerException(
-                f"Invalid range [{start}, {end}] for document length {len(text)}."
-            )
+        start, end = resolve_range(cas, start, end)
 
         relations = self._relations(cas)
         lemmas = self._values(cas, self._lemma_type, "value")
@@ -149,8 +148,8 @@ class DependencyVisualizer:
             upos = self._values(cas, self._pos_type, "coarseValue", required=False)
         morph = self._values(cas, self._morph_type, "value")
 
-        self._require_type(cas, self._sentence_type)
-        self._require_type(cas, self._token_type)
+        require_type(cas, self._sentence_type)
+        require_type(cas, self._token_type)
         sentences = []
         for sentence in cas.select(self._sentence_type):
             if sentence.begin < start or sentence.end > end:
@@ -217,7 +216,7 @@ class DependencyVisualizer:
 
     def _relations(self, cas: Cas) -> dict[Offsets, list[tuple[Offsets, str | None]]]:
         """Offsets of each dependent -> offsets of its governors (itself for the root), labels."""
-        self._require_type(
+        require_type(
             cas,
             self._dep_type,
             self._governor_feature,
@@ -245,7 +244,7 @@ class DependencyVisualizer:
         if not cas.typesystem.contains_type(type_name) and type_name.startswith(DKPRO):
             return {}
         if required:
-            self._require_type(cas, type_name, feature)
+            require_type(cas, type_name, feature)
         values: dict[Offsets, str] = {}
         annotations: list[FeatureStructure] = cas.select(type_name)
         for fs in annotations:
@@ -253,15 +252,3 @@ class DependencyVisualizer:
             if value is not None:
                 values.setdefault((fs.begin, fs.end), str(value))
         return values
-
-    @staticmethod
-    def _require_type(cas: Cas, type_name: str, *features: str) -> None:
-        if not cas.typesystem.contains_type(type_name):
-            raise VisualizerException(f"Type {type_name} does not exist in the type system.")
-        available = sorted(f.name for f in cas.typesystem.get_type(type_name).all_features)
-        for feature in features:
-            if feature not in available:
-                raise VisualizerException(
-                    f"Type {type_name} has no feature '{feature}'. "
-                    f"Available: {', '.join(available)}"
-                )

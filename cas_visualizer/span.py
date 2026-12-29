@@ -5,7 +5,7 @@ from typing import Iterable, cast
 
 from cassis import Cas
 
-from cas_visualizer._base import AnnotationSelection, VisualizerException
+from cas_visualizer._base import AnnotationSelection, VisualizerException, resolve_range
 from cas_visualizer.render.span_docx import render_span_docx
 from cas_visualizer.render.span_html import render_span_html
 from cas_visualizer.view import View
@@ -66,12 +66,7 @@ class SpanVisualizer(AnnotationSelection):
         span offsets are relative to `start`.
         """
         text = cas.sofa_string or ""
-        if end == -1:
-            end = len(text)
-        if not 0 <= start <= end <= len(text):
-            raise VisualizerException(
-                f"Invalid range [{start}, {end}] for document length {len(text)}."
-            )
+        start, end = resolve_range(cas, start, end)
 
         spans = []
         for name in self.list_types():

@@ -4,6 +4,7 @@ from html import escape
 from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
+from cas_visualizer.render.png import svg_to_png
 from cas_visualizer.view import wrap_html_page
 
 if TYPE_CHECKING:
@@ -44,6 +45,24 @@ def render_dependency_svg(view: DependencyView, *, options: dict[str, Any] | Non
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{y}" '
         f'style="background: {background}">\n{"".join(parts)}</svg>'
+    )
+
+
+def render_dependency_png(
+    view: DependencyView, *, options: dict[str, Any] | None = None, scale: float = 1
+) -> bytes:
+    """
+    Render as a single PNG with the sentences below each other, using displaCy.
+
+    - options: displaCy options, e.g. {'compact': True, 'distance': 100}
+    - scale: pixels per SVG unit; use 2 or more for print
+    """
+    options = options or {}
+    return svg_to_png(
+        render_dependency_svg(view, options=options),
+        background=options.get("bg", "#ffffff"),
+        scale=scale,
+        font=options.get("font", "Arial"),
     )
 
 
