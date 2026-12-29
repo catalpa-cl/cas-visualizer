@@ -23,3 +23,12 @@ out = Path(tempfile.mkdtemp())
 view.save(out / "annotations.csv", sep=";")
 view.save(out / "annotations.tex")
 webbrowser.open(view.save(out / "annotations.html").as_uri())
+
+# One column per token, one row per annotation type
+vis = TableVisualizer(level="token")
+vis.add_type(f"{DKPRO}.segmentation.type.Lemma", feature="value")
+vis.add_type(f"{DKPRO}.lexmorph.type.pos.POS", feature="PosValue")
+vis.add_type(f"{DKPRO}.ner.type.NamedEntity", feature="value", label="Entity")
+view = vis.build(cas)
+view.save(out / "tokens.csv")
+webbrowser.open(view.save(out / "tokens.html", horizontal=True).as_uri())

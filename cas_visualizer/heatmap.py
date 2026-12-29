@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from bisect import bisect_left, bisect_right
 from dataclasses import dataclass
 from itertools import accumulate
 from typing import Any, Iterable, cast
@@ -12,6 +11,7 @@ from cas_visualizer._base import (
     DKPRO,
     AnnotationSelection,
     VisualizerException,
+    overlapping_tokens,
     require_type,
     resolve_range,
 )
@@ -131,13 +131,8 @@ class HeatmapVisualizer(AnnotationSelection):
         diff = [0] * (len(tokens) + 1)
         for type_name in self.list_types():
             for fs in cas.select(type_name):
-                fb = max(fs.begin, start)
-                fe = min(fs.end, end)
-                if fb >= fe:
-                    continue
-                first = bisect_right(ends, fb)
-                last_excl = bisect_left(begins, fe)
-                if first < last_excl:
-                    diff[first] += 1
-                    diff[last_excl] -= 1
+                covered = overlapping_tokens(begins, ends, max(fs.begin, start), min(fs.end, end))
+                if covered:
+                    diff[covered.start] += 1
+                    diff[covered.stop] -= 1
         return list(accumulate(diff[:-1]))

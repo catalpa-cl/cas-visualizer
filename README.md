@@ -4,7 +4,7 @@ The `cas_visualizer` library provides multiple ways to visualize Common Analysis
 
 - **Spans** - Labeled annotations in the text, underlined or highlighted, as HTML, SVG, PNG or Word document (DOCX)
 - **Dependency trees** - HTML/SVG/PNG drawings, text trees and CoNLL-U
-- **Tables** - HTML/CSV/JSON/LaTeX tabular representation of annotations
+- **Tables** - annotations or tokens with all their annotations, as HTML, SVG, PNG, CSV, JSON or LaTeX
 - **Heatmaps** - where in a document annotations occur, as HTML, SVG or PNG
 
 ## Quick start
@@ -114,6 +114,20 @@ view.save('entities.csv')          # also json and tex
 df = view.to_dataframe()           # pandas
 ```
 
+With `level='token'`, each row is a token and each annotation type a column. `horizontal=True` swaps
+rows and columns in HTML, SVG and PNG, so that you can read the sentences:
+
+```python
+vis = TableVisualizer(level='token')
+vis.add_type('de.tudarmstadt.ukp.dkpro.core.api.segmentation.type.Lemma', feature='value')
+vis.add_type('custom.UniversalDependencies.POS', feature='PosValue', label='UD')
+vis.add_type('custom.syntaxdot.topofield', feature='FieldValue', label='field')
+view = vis.build(dep_cas)
+
+view.save('tokens.csv')
+view.save('tokens.png', horizontal=True)
+```
+
 ### PNG export
 
 PNG files are converted from SVG by [resvg](https://github.com/linebender/resvg), an optional
@@ -143,7 +157,7 @@ Text is drawn in Arial or a similar font. On servers without any of them, instal
 | `dependency.py` | `DependencyVisualizer`, `DependencyView` and its sentences and tokens |
 | `heatmap.py` | `HeatmapVisualizer`, `HeatmapView` |
 | `render/` | Renderers, and the SVG to PNG conversion |
-| `table.py` | `TableVisualizer`, `TableView`, `TableRow` |
+| `table.py` | `TableVisualizer`, `TableView` |
 | `_base.py` | Type, label and color configuration, helpers for `build()` |
 
 ---
