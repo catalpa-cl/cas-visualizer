@@ -8,6 +8,13 @@ The `cas_visualizer` library provides multiple ways to visualize Common Analysis
 - **Tables** - annotations or tokens with all their annotations, as HTML, SVG, PNG, CSV, JSON or LaTeX
 - **Heatmaps** - where in a document annotations occur, as HTML, SVG or PNG
 
+<img src="https://raw.githubusercontent.com/catalpa-cl/cas-visualizer/master/img/gallery/spans_highlight.png" width="594" alt="Highlighted spans">
+
+<img src="https://raw.githubusercontent.com/catalpa-cl/cas-visualizer/master/img/gallery/dependencies.png" width="598" alt="Dependency tree">
+
+See the [gallery](https://github.com/catalpa-cl/cas-visualizer/blob/master/GALLERY.md) for all styles
+and the code that produces them.
+
 ## Quick start
 
 *(see [examples](examples/) for complete implementations; run the snippets from the repository root)*
@@ -217,6 +224,15 @@ poetry run flake8 cas_visualizer/ tests/
 
 # Type check
 poetry run mypy cas_visualizer/
+```
+
+### Gallery
+
+[GALLERY.md](GALLERY.md) and its images are created by a script. Run it after changing how something
+looks, and commit the result:
+
+```bash
+poetry run python examples/gallery.py
 ```
 
 ### CI/CD
