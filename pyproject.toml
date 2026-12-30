@@ -1,6 +1,6 @@
 [project]
 name = "cas-visualizer"
-version = "0.4.0.dev0"
+version = "0.3.2"
 description = "Visualize CAS (Common Annotation System) annotations in multiple formats: labeled spans, relations, dependency and constituency trees, tables, heatmaps, and DOCX with colored annotations."
 readme = "README.md"
 license = "MIT"
