@@ -2,10 +2,17 @@
 
 ## Unreleased
 
+### Changed
+
+- Underlined spans as HTML: if a label is a little longer than its word, there is more space after the
+  word, instead of the next span moving down. Labels that are much longer still use another row
+
 ### Fixed
 
 - Underlined spans as HTML are much faster for long texts. The time no longer grows with the square of
   the text length
+- Underlined spans as HTML: spans that begin where another one ends, such as punctuation, no longer
+  move down because of rounding errors
 
 ## 0.3.2 (2026-12-30)
 

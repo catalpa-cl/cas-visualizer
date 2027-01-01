@@ -124,10 +124,44 @@ def test_html_underline_text_and_labels():
 
 def test_html_underline_rows():
     a, b, c = Span(0, 5, "A"), Span(3, 8, "B"), Span(9, 12, "C")
-    assert _assign_rows(SpanView("aaaaaaaa ccc", (a, b, c))) == {a: 0, b: 1, c: 0}
-    # The label of the first span is longer than its text
+    assert _assign_rows(SpanView("aaaaaaaa ccc", (a, b, c)))[0] == {a: 0, b: 1, c: 0}
+    # The label of the first span is much longer than its text
     a, b = Span(0, 1, "LONG-LABEL"), Span(2, 3, "B")
-    assert _assign_rows(SpanView("a b", (a, b))) == {a: 0, b: 1}
+    assert _assign_rows(SpanView("a b", (a, b))) == ({a: 0, b: 1}, {})
+
+
+def test_html_underline_gap_for_label():
+    # The label O430 is a little longer than "old" and the space after it
+    view = SpanView(
+        "The old lighthouse", (Span(0, 3, "T000"), Span(4, 7, "O430"), Span(8, 18, "L232"))
+    )
+    rows, gaps = _assign_rows(view)
+    assert set(rows.values()) == {0}
+    assert list(gaps) == [8] and 0 < gaps[8] < 10
+    html = view.to_html()
+    assert html.count("padding-right") == 1
+    assert text_of(html) == "T000The O430old L232lighthouse"
+
+
+def test_html_underline_gap_within_another_span():
+    # The outer line gets longer as well, so the last span does not fit next to it
+    outer, old, man, last = Span(0, 7), Span(0, 2, "LABEL"), Span(3, 7), Span(6, 9, "X")
+    rows, gaps = _assign_rows(SpanView("an oldman", (outer, old, man, last)))
+    assert rows == {outer: 0, old: 1, man: 1, last: 2}
+    assert list(gaps) == [3]
+
+
+@pytest.mark.parametrize("text", ["ab", "a\nb"])
+def test_html_underline_no_gap_without_space(text):
+    a, b = Span(0, 1, "LABEL"), Span(len(text) - 1, len(text), "X")
+    assert _assign_rows(SpanView(text, (a, b))) == ({a: 0, b: 1}, {})
+
+
+def test_html_underline_touching_spans_share_a_row():
+    text = "Wir konnten lange schwimmen, weil das Wasser warm war. Dann wollten wir dort wohnen."
+    spans = tuple(Span(m.start(), m.end()) for m in re.finditer(r"\w+|[.,]", text))
+    rows, gaps = _assign_rows(SpanView(text, spans))
+    assert set(rows.values()) == {0} and not gaps
 
 
 def test_html_underline_rows_measure_text_once(monkeypatch):
@@ -140,7 +174,7 @@ def test_html_underline_rows_measure_text_once(monkeypatch):
     monkeypatch.setattr(span_html, "text_width", count_characters)
     text = "word " * 200
     spans = tuple(Span(i, i + 4, None, "red") for i in range(0, len(text), 5))
-    assert set(_assign_rows(SpanView(text, spans)).values()) == {0}
+    assert set(_assign_rows(SpanView(text, spans))[0].values()) == {0}
     assert sum(measured) <= 2 * len(text)  # before the spans, and the spans themselves
 
 
