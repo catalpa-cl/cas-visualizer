@@ -121,8 +121,13 @@ def _assign_rows(view: SpanView) -> dict[Span, int]:
     """Highest free row (0 = directly below the text) for each span, including its label."""
     free_from: list[float] = []  # per row, the position after its last span
     rows = {}
+    # The width before the spans is added up, as measuring it from the start each time would be slow
+    # for long texts. At size 1000 the widths are whole numbers, so there are no rounding errors.
+    position, width = 0, 0.0
     for span in sorted(view.spans, key=lambda s: (s.begin, -s.end)):
-        begin = text_width(view.text[: span.begin], TEXT_SIZE)
+        width += text_width(view.text[position : span.begin], 1000)
+        position = span.begin
+        begin = width * TEXT_SIZE / 1000
         end = begin + text_width(view.text[span.begin : span.end], TEXT_SIZE)
         if span.label:
             end = max(end, begin + text_width(span.label, LABEL_SIZE, bold=True) + 8)

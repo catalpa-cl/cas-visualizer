@@ -10,6 +10,8 @@ from cassis import Cas
 from docx.enum.text import WD_COLOR_INDEX
 
 from cas_visualizer import Span, SpanView, SpanVisualizer, View, VisualizerException
+from cas_visualizer.render import span_html
+from cas_visualizer.render._text_width import text_width
 from cas_visualizer.render.span_html import _assign_rows
 
 T_ENT = "de.tudarmstadt.ukp.dkpro.core.api.ner.type.NamedEntity"
@@ -126,6 +128,20 @@ def test_html_underline_rows():
     # The label of the first span is longer than its text
     a, b = Span(0, 1, "LONG-LABEL"), Span(2, 3, "B")
     assert _assign_rows(SpanView("a b", (a, b))) == {a: 0, b: 1}
+
+
+def test_html_underline_rows_measure_text_once(monkeypatch):
+    measured = []
+
+    def count_characters(text, size, **kwargs):
+        measured.append(len(text))
+        return text_width(text, size, **kwargs)
+
+    monkeypatch.setattr(span_html, "text_width", count_characters)
+    text = "word " * 200
+    spans = tuple(Span(i, i + 4, None, "red") for i in range(0, len(text), 5))
+    assert set(_assign_rows(SpanView(text, spans)).values()) == {0}
+    assert sum(measured) <= 2 * len(text)  # before the spans, and the spans themselves
 
 
 def test_html_underline_colors_belong_to_spans():

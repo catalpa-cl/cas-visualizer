@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Underlined spans as HTML are much faster for long texts. The time no longer grows with the square of
+  the text length
+
 ## 0.3.2 (2026-12-30)
 
 ### Added
