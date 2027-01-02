@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import dataclass
 from html import escape
 from typing import TYPE_CHECKING
 
@@ -17,6 +18,8 @@ DEFAULT_COLOR = "#ddd"
 ROW_HEIGHT = 16  # line and label of a span
 LABEL_SIZE = 9
 TEXT_SIZE = 16  # assumed, to estimate where labels would collide
+MAX_GAP = 32  # additional space between words, so that a long label fits below a short word
+TOLERANCE = 0.01  # for rounding errors, as spans often begin exactly where another one ends
 
 
 def render_span_html(
@@ -83,12 +86,13 @@ def _underline(view: SpanView) -> str:
     Everything is inline, so that the text wraps as usual. Lines of text only get as much extra
     space as the spans on them need.
     """
-    rows = _assign_rows(view)
+    rows, gaps = _assign_rows(view)
     parts = []
     for segment in split_segments(view):
+        gap = f"padding-right: {gaps[segment.end]:.1f}px" if segment.end in gaps else ""
         text = escape(view.text[segment.begin : segment.end]).replace("\n", "<br>")
         if not segment.active:
-            parts.append(text)
+            parts.append(f'<span style="{gap}">{text}</span>' if gap else text)
             continue
 
         lines, labels = [], []
@@ -111,22 +115,63 @@ def _underline(view: SpanView) -> str:
         parts.append(
             f'<span style="line-height: calc(1.2em + {room}px); vertical-align: -{room / 2}px">'
             f'<span style="position: relative; line-height: 1.2; vertical-align: {room / 2}px; '
-            f'padding-bottom: {room}px; background: {", ".join(lines)}">'
+            f'padding-bottom: {room}px; {gap + "; " if gap else ""}background: {", ".join(lines)}">'
             f'{"".join(labels)}{text}</span></span>'
         )
     return f'<div class="entities" style="line-height: 1.5">{"".join(parts)}</div>'
 
 
-def _assign_rows(view: SpanView) -> dict[Span, int]:
-    """Highest free row (0 = directly below the text) for each span, including its label."""
-    free_from: list[float] = []  # per row, the position after its last span
-    rows = {}
+@dataclass
+class _Row:
+    """How far the spans in a row reach so far."""
+
+    begin: int  # of the last span, as position in the text
+    line_end: float
+    label_end: float
+
+
+def _assign_rows(view: SpanView) -> tuple[dict[Span, int], dict[int, float]]:
+    """
+    Highest free row (0 = directly below the text) for each span, including its label.
+
+    If only a label is in the way, the space before the span is made wider instead of using the next
+    row. Also returns these gaps: the additional width, by the position after the space.
+    """
+    used: list[_Row] = []
+    rows: dict[Span, int] = {}
+    gaps: dict[int, float] = {}
+    # The width before the spans is added up, as measuring it from the start each time would be slow
+    # for long texts. At size 1000 the widths are whole numbers, so there are no rounding errors.
+    position, width, all_gaps = 0, 0.0, 0.0
     for span in sorted(view.spans, key=lambda s: (s.begin, -s.end)):
-        begin = text_width(view.text[: span.begin], TEXT_SIZE)
+        width += text_width(view.text[position : span.begin], 1000)
+        position = span.begin
+        begin = width * TEXT_SIZE / 1000 + all_gaps
+        after_space = view.text[max(span.begin - 1, 0) : span.begin] == " "
+
+        row, gap = len(used), 0.0
+        for i, other in enumerate(used):
+            missing = max(other.line_end, other.label_end) - begin
+            if missing <= TOLERANCE:
+                row = i
+                break
+            if after_space and other.line_end <= begin + TOLERANCE and missing <= MAX_GAP:
+                row, gap = i, missing
+                break
+        if gap:
+            gaps[span.begin] = gaps.get(span.begin, 0) + gap
+            all_gaps += gap
+            for other in used:
+                if other.line_end > begin + TOLERANCE:  # its span contains the gap
+                    other.line_end += gap
+                if other.begin == span.begin:  # its label moves together with this span
+                    other.label_end += gap
+            begin += gap
+
         end = begin + text_width(view.text[span.begin : span.end], TEXT_SIZE)
+        label_end = begin
         if span.label:
-            end = max(end, begin + text_width(span.label, LABEL_SIZE, bold=True) + 8)
-        row = next((i for i, free in enumerate(free_from) if free <= begin), len(free_from))
-        free_from[row : row + 1] = [end]
+            label_end += text_width(span.label, LABEL_SIZE, bold=True) + 8
+        used[row : row + 1] = [_Row(span.begin, end, label_end)]
         rows[span] = row
-    return rows
+    return rows, gaps

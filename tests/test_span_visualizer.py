@@ -10,6 +10,8 @@ from cassis import Cas
 from docx.enum.text import WD_COLOR_INDEX
 
 from cas_visualizer import Span, SpanView, SpanVisualizer, View, VisualizerException
+from cas_visualizer.render import span_html
+from cas_visualizer.render._text_width import text_width
 from cas_visualizer.render.span_html import _assign_rows
 
 T_ENT = "de.tudarmstadt.ukp.dkpro.core.api.ner.type.NamedEntity"
@@ -122,10 +124,67 @@ def test_html_underline_text_and_labels():
 
 def test_html_underline_rows():
     a, b, c = Span(0, 5, "A"), Span(3, 8, "B"), Span(9, 12, "C")
-    assert _assign_rows(SpanView("aaaaaaaa ccc", (a, b, c))) == {a: 0, b: 1, c: 0}
-    # The label of the first span is longer than its text
+    assert _assign_rows(SpanView("aaaaaaaa ccc", (a, b, c)))[0] == {a: 0, b: 1, c: 0}
+    # The label of the first span is much longer than its text
     a, b = Span(0, 1, "LONG-LABEL"), Span(2, 3, "B")
-    assert _assign_rows(SpanView("a b", (a, b))) == {a: 0, b: 1}
+    assert _assign_rows(SpanView("a b", (a, b))) == ({a: 0, b: 1}, {})
+
+
+def test_html_underline_gap_for_label():
+    # The label O430 is a little longer than "old" and the space after it
+    view = SpanView(
+        "The old lighthouse", (Span(0, 3, "T000"), Span(4, 7, "O430"), Span(8, 18, "L232"))
+    )
+    rows, gaps = _assign_rows(view)
+    assert set(rows.values()) == {0}
+    assert list(gaps) == [8] and 0 < gaps[8] < 10
+    html = view.to_html()
+    assert html.count("padding-right") == 1
+    assert text_of(html) == "T000The O430old L232lighthouse"
+
+
+def test_html_underline_gap_within_another_span():
+    # The outer line gets longer as well, so the last span does not fit next to it
+    outer, old, man, last = Span(0, 7), Span(0, 2, "LABEL"), Span(3, 7), Span(6, 9, "X")
+    rows, gaps = _assign_rows(SpanView("an oldman", (outer, old, man, last)))
+    assert rows == {outer: 0, old: 1, man: 1, last: 2}
+    assert list(gaps) == [3]
+
+
+def test_html_underline_gap_moves_labels_of_spans_with_same_begin():
+    # The gap before "b" is needed for LABEL, but also moves NOUNS, which is then in the way of Y
+    spans = (Span(0, 1), Span(0, 1, "LABEL"), Span(2, 3, "NOUNS"), Span(2, 3, "X"), Span(4, 5, "Y"))
+    rows, gaps = _assign_rows(SpanView("a b c", spans))
+    assert [rows[span] for span in spans] == [0, 1, 0, 1, 0]
+    alone = _assign_rows(SpanView("b c", (Span(0, 1, "NOUNS"), Span(2, 3, "Y"))))[1]
+    assert gaps[4] == pytest.approx(alone[2])
+
+
+@pytest.mark.parametrize("text", ["ab", "a\nb"])
+def test_html_underline_no_gap_without_space(text):
+    a, b = Span(0, 1, "LABEL"), Span(len(text) - 1, len(text), "X")
+    assert _assign_rows(SpanView(text, (a, b))) == ({a: 0, b: 1}, {})
+
+
+def test_html_underline_touching_spans_share_a_row():
+    text = "Wir konnten lange schwimmen, weil das Wasser warm war. Dann wollten wir dort wohnen."
+    spans = tuple(Span(m.start(), m.end()) for m in re.finditer(r"\w+|[.,]", text))
+    rows, gaps = _assign_rows(SpanView(text, spans))
+    assert set(rows.values()) == {0} and not gaps
+
+
+def test_html_underline_rows_measure_text_once(monkeypatch):
+    measured = []
+
+    def count_characters(text, size, **kwargs):
+        measured.append(len(text))
+        return text_width(text, size, **kwargs)
+
+    monkeypatch.setattr(span_html, "text_width", count_characters)
+    text = "word " * 200
+    spans = tuple(Span(i, i + 4, None, "red") for i in range(0, len(text), 5))
+    assert set(_assign_rows(SpanView(text, spans))[0].values()) == {0}
+    assert sum(measured) <= 2 * len(text)  # before the spans, and the spans themselves
 
 
 def test_html_underline_colors_belong_to_spans():
