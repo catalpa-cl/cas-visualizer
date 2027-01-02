@@ -151,6 +151,15 @@ def test_html_underline_gap_within_another_span():
     assert list(gaps) == [3]
 
 
+def test_html_underline_gap_moves_labels_of_spans_with_same_begin():
+    # The gap before "b" is needed for LABEL, but also moves NOUNS, which is then in the way of Y
+    spans = (Span(0, 1), Span(0, 1, "LABEL"), Span(2, 3, "NOUNS"), Span(2, 3, "X"), Span(4, 5, "Y"))
+    rows, gaps = _assign_rows(SpanView("a b c", spans))
+    assert [rows[span] for span in spans] == [0, 1, 0, 1, 0]
+    alone = _assign_rows(SpanView("b c", (Span(0, 1, "NOUNS"), Span(2, 3, "Y"))))[1]
+    assert gaps[4] == pytest.approx(alone[2])
+
+
 @pytest.mark.parametrize("text", ["ab", "a\nb"])
 def test_html_underline_no_gap_without_space(text):
     a, b = Span(0, 1, "LABEL"), Span(len(text) - 1, len(text), "X")

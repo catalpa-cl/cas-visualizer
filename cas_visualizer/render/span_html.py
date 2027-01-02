@@ -125,6 +125,7 @@ def _underline(view: SpanView) -> str:
 class _Row:
     """How far the spans in a row reach so far."""
 
+    begin: int  # of the last span, as position in the text
     line_end: float
     label_end: float
 
@@ -163,12 +164,14 @@ def _assign_rows(view: SpanView) -> tuple[dict[Span, int], dict[int, float]]:
             for other in used:
                 if other.line_end > begin + TOLERANCE:  # its span contains the gap
                     other.line_end += gap
+                if other.begin == span.begin:  # its label moves together with this span
+                    other.label_end += gap
             begin += gap
 
         end = begin + text_width(view.text[span.begin : span.end], TEXT_SIZE)
         label_end = begin
         if span.label:
             label_end += text_width(span.label, LABEL_SIZE, bold=True) + 8
-        used[row : row + 1] = [_Row(end, label_end)]
+        used[row : row + 1] = [_Row(span.begin, end, label_end)]
         rows[span] = row
     return rows, gaps
